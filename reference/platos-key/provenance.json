@@ -1,0 +1,28 @@
+{
+  "hf_revision": "8f9c231c86db3e41b4b09cd0df90965c9b951dad",
+  "hf_source_sha256": "2f2f22af459cbdf823bfd2deba38ad30992413742705fad325eeff2f80aac5d2",
+  "hf_license": {
+    "url": "https://raw.githubusercontent.com/huggingface/transformers/8f9c231c86db3e41b4b09cd0df90965c9b951dad/LICENSE",
+    "sha256": "77fd4710def9ec3c0f6225800e0235f15a425abd4a8b03559127fcd782612049"
+  },
+  "oracle_sha256": "8adc2b9e22564da856ebd875b4badafb8bba0e63d0d46a07850be12a7ae7a00f",
+  "layout_authority": {
+    "revision": "94524527648367390024e2b48d29cd7b1dd417db",
+    "conversion/qwen.py": "7b864f7e4aaaf4afc78a80131f77cde3eb2bf8e701cd6250b06f2f40fbe7460b",
+    "src/models/qwen35.cpp": "cfaf9fccb8bbf5d6e02601295ff61adaa36e85200319f82281b766033f2de16c"
+  },
+  "executed_comparator_sha256": "ba8322b8c19c3d90361e2fddbbec5a9d121a1b690278d40cb6f96aaa60f5243c",
+  "model_revision": "1c0b5292de5ccd62235595d1557c0d70d46c3d9d",
+  "models": {
+    "Q8_0": "49738991d8d1441056f9048043a518bf61ff8c83bb51eed9b621358f7797da30",
+    "BF16": "1ca0d083937afb71f6d8b21b509e99ffa03d16a9d94ac949dbdd75240357d4de"
+  },
+  "scope": "Pinned converter documents compatible layout, not proof of historical converter executable.",
+  "key": {
+    "repository": "Alissonerdx/TE-PK-Minimax-H3",
+    "revision": "973b0fb2c7a758f31c8874982070e94ad2fa1226",
+    "file": "minimax_h3_32b_pk_ridge_qwen3.5_0.8b.safetensors",
+    "sha256": "ac7800190af65e7dd51f6286d851c6cf362b93177106daddde1a5d744e43de34"
+  },
+  "model_repository": "ggml-org/Qwen3.5-0.8B-GGUF"
+}

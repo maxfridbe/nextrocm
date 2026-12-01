@@ -1,0 +1,13 @@
+{
+  "kernels/ns/ns.h": "a561b0f1359b4f64a191f421d5db0d1cac1d0d4a18c5d6f2540d4f101c8c532a",
+  "kernels/ns/ns.hip": "039e8e87d6de38d540134611c6d3660b5d7217aae881840cfb22cf59a9707691",
+  "kernels/ns/ns_internal.hpp": "cd22e1d582650e9ef724462d28444f3b3453f8e38d8db2b3f410f4fc22372a2c",
+  "kernels/llm/qwen35/batch.h": "1e3c79a62387993fae73f0fbbad3ae8a893653de92c4607dce854e3ac08936ac",
+  "kernels/llm/qwen35/batch.hip": "efebd558ad8ea004e1b3a66b1b18588a15f4b41c505b06140647f02294b3286f",
+  "kernels/llm/qwen35/quants.hpp": "2dd3e8de88457c04ae8e0e464065ad5de252905829c014e597058e23f2ca44d0",
+  "kernels/llm/qwen35/qwen35.h": "eda5ee190dae0a703356cfe4c7b9bd339f63273a9261b8423d0a6de96e608d48",
+  "kernels/llm/qwen35/qwen35.hip": "a082ad197bdd89435fc8289ddfb4790dc8d4c2d2d8db8ed050a6c3c924d7bae6",
+  "kernels/llm/qwen35/scalar_fast.h": "5ebdf68dfe554920552b09dc527f315ab8a4207f590f6a8dbcb04fde08aeae02",
+  "kernels/llm/qwen35/scalar_fast.hip": "212909a0688800b111e851003d19d40d3446c76f6c32d649eac14ebf94e4dce1",
+  "kernels/llm/stablelm/quants.hpp": "a061da5322e12f8b85a922486a317213ce51e32b9b260385e3cdd14e86a0ac33"
+}

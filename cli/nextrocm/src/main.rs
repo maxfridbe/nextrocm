@@ -7,6 +7,7 @@ mod imagedepth;
 mod llm;
 mod model3d;
 mod native;
+mod platos;
 mod served;
 mod service;
 mod speech;
@@ -36,6 +37,7 @@ fn run() -> Result<(), String> {
         Some("model3d") => model3d::cmd(&nextrocm_models::Config::load(), &args.collect::<Vec<_>>())?,
         Some("image") => image::cmd(&nextrocm_models::Config::load(), &args.collect::<Vec<_>>())?,
         Some("audio") => audio::cmd(&nextrocm_models::Config::load(), &args.collect::<Vec<_>>(), |_| speech::ops_test())?,
+        Some("platos-key") => platos::cmd(&args.collect::<Vec<_>>())?,
         Some("silo") => silo_cmd(&args.collect::<Vec<_>>())?,
         Some("gpus") => {
             let names = nextrocm_core::Gpu::devices()?;
@@ -61,7 +63,7 @@ fn run() -> Result<(), String> {
             }
         }
         Some("--version") => println!("nextrocm {}", env!("CARGO_PKG_VERSION")),
-        None | Some("--help") => println!("nextrocm: Rust -> C ABI -> HIP\nUsage: nextrocm silo [ARCH] | gpus | selftest [GPU] | models | model3d --help | serve [--host HOST] [--port 8000] [--tls-port 8443] | switch --help | --version"),
+        None | Some("--help") => println!("nextrocm: Rust -> C ABI -> HIP\nUsage: nextrocm platos-key encode --help | silo [ARCH] | gpus | selftest [GPU] | models | model3d --help | serve [--host HOST] [--port 8000] [--tls-port 8443] | switch --help | --version"),
         Some(other) => return Err(format!("unknown command: {other}")),
     }
     Ok(())

@@ -826,6 +826,7 @@ dependencies = [
  "nextrocm-model3d-rignet",
  "nextrocm-models",
  "nextrocm-ops",
+ "nextrocm-platos-key",
  "nextrocm-serve",
  "nextrocm-sys",
  "nextrocm-tok",
@@ -1118,6 +1119,18 @@ name = "nextrocm-ops"
 version = "0.1.0"
 dependencies = [
  "nextrocm-engine-core",
+]
+
+[[package]]
+name = "nextrocm-platos-key"
+version = "0.1.0"
+dependencies = [
+ "nextrocm-engine-core",
+ "nextrocm-gguf",
+ "nextrocm-llm",
+ "nextrocm-llm-qwen35",
+ "nextrocm-tok",
+ "serde_json",
 ]
 
 [[package]]

@@ -1,0 +1,16 @@
+[package]
+name = "nextrocm-platos-key"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+nextrocm-engine-core = { path = "../engine-core" }
+nextrocm-gguf = { path = "../gguf" }
+
+nextrocm-llm = { path = "../../llm/contract" }
+nextrocm-llm-qwen35 = { path = "../../llm/qwen35" }
+nextrocm-tok = { path = "../tok" }
+
+serde_json.workspace = true

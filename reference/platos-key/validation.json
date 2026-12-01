@@ -1,0 +1,269 @@
+{
+  "status": "ALL_EIGHT_FROZEN_NUMERICAL_AND_WATCHDOG_GATES_PASS",
+  "scope": "All 26 complete donor tensors per case vs same-Q8 independent CPU FP16KV; GPU and host projections vs independent unfused F64 of actual native norm. All raw watchdog memory samples/pins/group cleanup audited. Capture-only native reports do not directly attest allocator-drop counters; separate headless lifecycle gate does. No BF16 quality/H3 consumer or deployment claim.",
+  "frozen_comparator_sha256": "ba8322b8c19c3d90361e2fddbbec5a9d121a1b690278d40cb6f96aaa60f5243c",
+  "capture_executable_sha256": "f94926ced286499e863c12e8b1340847b0462ca2170d6dd377cc9804bb9463e6",
+  "cases": [
+    {
+      "host": "mycroft",
+      "tokens": 1,
+      "comparison_sha256": "97ed87708b671b3138f7bd732980cdf46d19b2e7fc7a5e5c51465cc96603b09b",
+      "native_report_sha256": "ea9db3a7601958e18748893206e23477bd262a63b48b17fe0f158d03ba73abc9",
+      "watch_report_sha256": "12d22b7f75cca51ab0c735ed9c445fc6d97d9b2305164d9b874cb2b51969e263",
+      "donor_max_abs": 0.0020780563354492188,
+      "gpu_projection_max_abs": 0.0012171853595646098,
+      "gpu_projection_max_error_to_bound": 0.06989598377010094,
+      "peak_drm_bytes": 1156325376,
+      "minimum_host_available_bytes": 13331419136,
+      "sample_count": 9,
+      "encode_seconds_diagnostic": 0.054236529,
+      "gpu_projection_seconds_diagnostic": 0.000798361
+    },
+    {
+      "host": "mycroft",
+      "tokens": 8,
+      "comparison_sha256": "d4b906ac5b8498838ef81a98c535ee7c53aaa34ea6dead3171cd9aaa0522c43a",
+      "native_report_sha256": "db4fa507da89afa6845c9065a390577dcc483379a4ce0a3f03620833c1aab231",
+      "watch_report_sha256": "cf6e14240743e8561341aba6a168d5392a00dbe91d42e83256beded7477dfd58",
+      "donor_max_abs": 0.0018019676208496094,
+      "gpu_projection_max_abs": 0.001217185374116525,
+      "gpu_projection_max_error_to_bound": 0.0698959836382957,
+      "peak_drm_bytes": 1156419584,
+      "minimum_host_available_bytes": 13285232640,
+      "sample_count": 13,
+      "encode_seconds_diagnostic": 0.428135679,
+      "gpu_projection_seconds_diagnostic": 0.004469516
+    },
+    {
+      "host": "mycroft",
+      "tokens": 17,
+      "comparison_sha256": "ee199bbec5eb595b1243b35d1c50b04b3cbfab0f1e6f0f9f86b1f2054032dc5d",
+      "native_report_sha256": "a223b49e7ce41b2a5f5321f0ab5229dea3ad0f56981e223e295ead46666d0753",
+      "watch_report_sha256": "b5ab59cfdafc5808062c0bb7d84448935e31667a6975333e942d5be9f02a7448",
+      "donor_max_abs": 0.0018019676208496094,
+      "gpu_projection_max_abs": 0.001217185374116525,
+      "gpu_projection_max_error_to_bound": 0.0698959836382957,
+      "peak_drm_bytes": 1156427776,
+      "minimum_host_available_bytes": 13276446720,
+      "sample_count": 18,
+      "encode_seconds_diagnostic": 0.908626289,
+      "gpu_projection_seconds_diagnostic": 0.008624048
+    },
+    {
+      "host": "mycroft",
+      "tokens": 33,
+      "comparison_sha256": "dc9670ca6a41044abd31176fb1efe621deed69fca662acb3a7fb06bae0f6d352",
+      "native_report_sha256": "2345a91383c437b927770daae0ff181fc5084c16ba81bbb4da781261091cde15",
+      "watch_report_sha256": "4dbff872af2dd7d4cddcfcfb0fcad2391e493bb0e1be53a7ebf93f9b90ef64a0",
+      "donor_max_abs": 0.001087188720703125,
+      "gpu_projection_max_abs": 0.001217185374116525,
+      "gpu_projection_max_error_to_bound": 0.0698959836382957,
+      "peak_drm_bytes": 1156321280,
+      "minimum_host_available_bytes": 13299675136,
+      "sample_count": 26,
+      "encode_seconds_diagnostic": 1.768511088,
+      "gpu_projection_seconds_diagnostic": 0.01605814
+    },
+    {
+      "host": "wopr",
+      "tokens": 1,
+      "comparison_sha256": "ec9e3cfd255b944867bd5326f68643ca107ceb2609f51cedcce15159ac6936c6",
+      "native_report_sha256": "5ce298392d5707fe908759b102cdbe5929d1ae16956d37aafab71ffac0d5fda8",
+      "watch_report_sha256": "ebadf2dcdc44f9fbde4eb8adb4fd515d087667abcde68db0159b63b414935e97",
+      "donor_max_abs": 0.002070903778076172,
+      "gpu_projection_max_abs": 0.00022805594926467165,
+      "gpu_projection_max_error_to_bound": 0.05677582173317705,
+      "peak_drm_bytes": 1100283904,
+      "minimum_host_available_bytes": 56216522752,
+      "sample_count": 9,
+      "encode_seconds_diagnostic": 0.048210311,
+      "gpu_projection_seconds_diagnostic": 0.000483483
+    },
+    {
+      "host": "wopr",
+      "tokens": 8,
+      "comparison_sha256": "f465a60ea725fb7b2e2a2d2c6a56a579ed47486ad1f1a83f1dde75713c4c5960",
+      "native_report_sha256": "965a18db9bf8198a9223d966269915b6584e9f2e022e1304a8c9e2458f536c3e",
+      "watch_report_sha256": "23eb69b7d1628f694792e84b2b86a7bdbb846c58036486c0fa190b6df646aab8",
+      "donor_max_abs": 0.0017948150634765625,
+      "gpu_projection_max_abs": 0.00022805594198871404,
+      "gpu_projection_max_error_to_bound": 0.056775821249078665,
+      "peak_drm_bytes": 1159258112,
+      "minimum_host_available_bytes": 56084393984,
+      "sample_count": 12,
+      "encode_seconds_diagnostic": 0.386311746,
+      "gpu_projection_seconds_diagnostic": 0.003235635
+    },
+    {
+      "host": "wopr",
+      "tokens": 17,
+      "comparison_sha256": "451434ae8eeb0ba52060aafcfeada85b0f9d199d6158e34b6d4bc264a2d9a6cb",
+      "native_report_sha256": "7567c31aa1fb339cc9ad210af6d6a5708c3c5571468f7de59c427d701bcfb7df",
+      "watch_report_sha256": "da9bd7b993913c5ff1392e3818a9892eb4282f2dc22129ed1390aa612f461715",
+      "donor_max_abs": 0.0017948150634765625,
+      "gpu_projection_max_abs": 0.00022805594198871404,
+      "gpu_projection_max_error_to_bound": 0.056775821249078665,
+      "peak_drm_bytes": 1159258112,
+      "minimum_host_available_bytes": 55977693184,
+      "sample_count": 16,
+      "encode_seconds_diagnostic": 0.820041589,
+      "gpu_projection_seconds_diagnostic": 0.006863383
+    },
+    {
+      "host": "wopr",
+      "tokens": 33,
+      "comparison_sha256": "9af5e097c051bd9078a62a428d5869a3538396a6f4da2a74d20e9358e38833f1",
+      "native_report_sha256": "e7164c6a5a974675c6e82efec6a0046d97477e133d1f88ed4a5ebf244d1ae62a",
+      "watch_report_sha256": "9d659537e57c9a0f440a041fac7a6f52b1982b66161c8fbd27ea515fbfa78d98",
+      "donor_max_abs": 0.0015354156494140625,
+      "gpu_projection_max_abs": 0.00022805594198871404,
+      "gpu_projection_max_error_to_bound": 0.056775821249078665,
+      "peak_drm_bytes": 1159258112,
+      "minimum_host_available_bytes": 56170090496,
+      "sample_count": 24,
+      "encode_seconds_diagnostic": 1.598002073,
+      "gpu_projection_seconds_diagnostic": 0.014901934
+    }
+  ],
+  "headless_lifecycle": [
+    {
+      "host": "mycroft",
+      "native_report_sha256": "36f9ae757477eff15ef948c9d22bd231f3fd3b6edac23ee343efe8396757f974",
+      "watch_report_sha256": "fd405e2a067ade7590ebb28e2b12e9810e3862cba38ef807776fa069620abb42",
+      "full_arrays_equal": 52,
+      "raw_samples": 174,
+      "peak_drm_bytes": 1208885248,
+      "timings": [
+        {
+          "chunk": 1,
+          "full_median": 1.356911229,
+          "hidden_median": 0.9035497385
+        },
+        {
+          "chunk": 8,
+          "full_median": 1.3617535360000002,
+          "hidden_median": 0.3805452615
+        }
+      ]
+    },
+    {
+      "host": "wopr",
+      "native_report_sha256": "c1ec93d426642ccd67f8947f31b49fd5987064786e434dc471fd7b82d21919ed",
+      "watch_report_sha256": "803762b8866d5c46c0c3e4468aebc6cb00db3783de350f6eb814d89e3222aad0",
+      "full_arrays_equal": 52,
+      "raw_samples": 224,
+      "peak_drm_bytes": 1212526592,
+      "timings": [
+        {
+          "chunk": 1,
+          "full_median": 1.195482729,
+          "hidden_median": 0.8156152235
+        },
+        {
+          "chunk": 8,
+          "full_median": 1.1944287635,
+          "hidden_median": 0.6317397215
+        }
+      ]
+    }
+  ],
+  "quantization_scope": "Report-only Q8 vs BF16 GGUF weights with F32 CPU equations; not BF16 activation or H3 quality.",
+  "real_prompt_quantization": [
+    {
+      "tokens": 9,
+      "kv": "fp16kv",
+      "metrics": {
+        "result_norm": {
+          "max_abs": 0.5807895660400391,
+          "rmse": 0.0800406205835657,
+          "relative_l2": 0.020141818730583808,
+          "row_relative_l2_max": 0.047851233722824356,
+          "row_relative_l2_mean": 0.01879253420470792,
+          "cosine_mean": 0.999764390943783,
+          "cosine_min": 0.9988589839727773
+        },
+        "projection_f64_rounded": {
+          "max_abs": 23.955078125,
+          "rmse": 0.23316297585160134,
+          "relative_l2": 0.002921723165642417,
+          "row_relative_l2_max": 0.10671022494787254,
+          "row_relative_l2_mean": 0.057296333170314385,
+          "cosine_mean": 0.9981419983734676,
+          "cosine_min": 0.9948536355855631
+        }
+      }
+    },
+    {
+      "tokens": 23,
+      "kv": "fp16kv",
+      "metrics": {
+        "result_norm": {
+          "max_abs": 0.5354640483856201,
+          "rmse": 0.06968707948838686,
+          "relative_l2": 0.016850485130326522,
+          "row_relative_l2_max": 0.046101801841687017,
+          "row_relative_l2_mean": 0.016345801338652242,
+          "cosine_mean": 0.9998440958902701,
+          "cosine_min": 0.9989368345133285
+        },
+        "projection_f64_rounded": {
+          "max_abs": 21.982833862304688,
+          "rmse": 0.1977948808611231,
+          "relative_l2": 0.003829837592595274,
+          "row_relative_l2_max": 0.09191329867112151,
+          "row_relative_l2_mean": 0.047222386268836625,
+          "cosine_mean": 0.9989658940395324,
+          "cosine_min": 0.9963587779932149
+        }
+      }
+    },
+    {
+      "tokens": 10,
+      "kv": "fp16kv",
+      "metrics": {
+        "result_norm": {
+          "max_abs": 0.8332586288452148,
+          "rmse": 0.08144526381715009,
+          "relative_l2": 0.019961611157915306,
+          "row_relative_l2_max": 0.04677962467417327,
+          "row_relative_l2_mean": 0.018894979715243784,
+          "cosine_mean": 0.9997771235571667,
+          "cosine_min": 0.998906660545819
+        },
+        "projection_f64_rounded": {
+          "max_abs": 11.38079833984375,
+          "rmse": 0.07977758753721685,
+          "relative_l2": 0.0011010823893560623,
+          "row_relative_l2_max": 0.050892623064654065,
+          "row_relative_l2_mean": 0.017780747964305517,
+          "cosine_mean": 0.9998263282220897,
+          "cosine_min": 0.9991139960834243
+        }
+      }
+    },
+    {
+      "tokens": 15,
+      "kv": "fp16kv",
+      "metrics": {
+        "result_norm": {
+          "max_abs": 0.4855027198791504,
+          "rmse": 0.06211702808761958,
+          "relative_l2": 0.01616791989234617,
+          "row_relative_l2_max": 0.03219003396114834,
+          "row_relative_l2_mean": 0.015924647380719387,
+          "cosine_mean": 0.9998627594608415,
+          "cosine_min": 0.9994818611496791
+        },
+        "projection_f64_rounded": {
+          "max_abs": 52.537109375,
+          "rmse": 0.21134928855174043,
+          "relative_l2": 0.003657835666045854,
+          "row_relative_l2_max": 0.05200991369438277,
+          "row_relative_l2_mean": 0.0212108701148986,
+          "cosine_mean": 0.9998024228152925,
+          "cosine_min": 0.9989404004916127
+        }
+      }
+    }
+  ]
+}

@@ -114,42 +114,9 @@ impl Engine for Qwen35 {
         n_out: usize,
         tap: Tap,
     ) -> Result<Vec<Vec<f32>>> {
-        self.validate_pass(s, tokens)?;
-        if tokens.len() > self.chunk || n_out > tokens.len() || n_out > self.max_verify() {
-            return Err(error("invalid Qwen35 pass/row count"));
-        }
-        if tokens.len() > 1 {
-            return self.batch_pass(s, tokens, n_out, tap);
-        }
-        let a = self
-            .scratch
-            .lock()
-            .map_err(|_| error("Qwen35 scratch lock poisoned"))?;
-        let s = self.sess_mut(s)?;
-        let start = s.pos;
-        s.last = None;
-        s.poisoned = true;
-        s.snapshot()?;
-        let mut out = Vec::with_capacity(n_out);
-        for (i, t) in tokens.iter().enumerate() {
-            match self.token(s, *t, &a, tap, i >= tokens.len() - n_out) {
-                Ok(row) => {
-                    if i >= tokens.len() - n_out {
-                        out.push(row);
-                    }
-                }
-                Err(e) => {
-                    let _ = self.gpu.sync();
-                    s.pos = start;
-                    s.poisoned = true;
-                    return Err(e);
-                }
-            }
-        }
-        s.poisoned = false;
-        s.last = Some(start);
-        Ok(out)
+        self.pass_rows(s, tokens, hidden::PassOutput::Logits(n_out), tap)
     }
+
     fn rollback(&self, s: &mut Session, keep: usize) -> Result<()> {
         let _lock = self
             .scratch

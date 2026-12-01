@@ -1,0 +1,234 @@
+{
+  "schema": 1,
+  "scope": "Native Qwen3.5-0.8B Q8_0 donor encoding only. No ridge projection, H3 end-to-end quality, generic decode throughput or deployment assertion.",
+  "model_sha256": "49738991d8d1441056f9048043a518bf61ff8c83bb51eed9b621358f7797da30",
+  "benchmark_executable_sha256": "33532fdc56ddb48c4c918fad4fb465dfde115a577d71ad0e4caabf888febf8a4",
+  "workload": {
+    "tokens": 33,
+    "token_ids_formula": "1 + ((i * 7919) % 100000), i=0..32",
+    "warmups_per_leg": 3,
+    "measured_passes_per_leg": 5,
+    "order": "ABBA with separate immutable process bindings",
+    "statistic": "Pooled median of ten measured passes per A/B mode",
+    "includes": [
+      "headless donor computation",
+      "all normalized-row readbacks",
+      "GPU completion"
+    ],
+    "excludes": [
+      "model loading",
+      "session reset",
+      "checkpoint capture",
+      "file output",
+      "ridge projection"
+    ]
+  },
+  "source_default_scalar_mode": 0,
+  "mycroft": {
+    "architecture": "gfx1035",
+    "selected_chunk": 8,
+    "selected_variant": "dedicated two-rows",
+    "comparison": [
+      {
+        "chunk": 1,
+        "baseline_median_seconds": 1.763957987,
+        "candidate_median_seconds": 0.94670294,
+        "candidate_time_reduction_fraction": 0.4633075464512183,
+        "baseline_tokens_per_second": 18.70792855793793,
+        "candidate_tokens_per_second": 34.85781928595257,
+        "fast1_diagnostic_median_seconds": 1.502260566
+      },
+      {
+        "chunk": 8,
+        "baseline_median_seconds": 0.7111855225,
+        "candidate_median_seconds": 0.685473066,
+        "candidate_time_reduction_fraction": 0.03615435872430883,
+        "baseline_tokens_per_second": 46.40139451095196,
+        "candidate_tokens_per_second": 48.14193530982587,
+        "fast1_diagnostic_median_seconds": 0.702126383
+      }
+    ],
+    "numeric_and_cleanup": {
+      "arrays": 80,
+      "float_values": 2703360,
+      "checkpoints": 10,
+      "full_norm_and_checkpoint_bits_equal_within_chunk": true,
+      "cpu_norm_gate": "abs(native-reference) <= 0.05 + 0.01*abs(reference), every element",
+      "maximum_cpu_norm_absolute_error": 0.001087188720703125,
+      "sampled_process_DRM_peak_bytes": 1166987264,
+      "tracked_device_bytes_after_drop": 0,
+      "watchdog_process_groups_drained": true
+    },
+    "limitations": [
+      "Integrated GPU: transfer-link matching not applicable.",
+      "GPU clock telemetry not collected; bounded observed workload result, not universal speedup."
+    ],
+    "evidence": [
+      {
+        "artifact": "mycroft-hidden-bench-independent-avicenna-v1.json",
+        "sha256": "ed571af46628aab130e46d7869e4430da0e50806b1fc93195b0b8a02e7a78df6"
+      }
+    ]
+  },
+  "wopr": {
+    "architecture": "gfx803",
+    "selected_chunk": 1,
+    "selected_variant": "dedicated two-rows",
+    "final_fast1_comparison": {
+      "chunk": 1,
+      "baseline_mode": 1,
+      "candidate_mode": 0,
+      "baseline_median_seconds": 1.2637323525,
+      "candidate_median_seconds": 1.1318346075,
+      "candidate_time_reduction_fraction": 0.10437158211473407,
+      "baseline_tokens_per_second": 26.113124297812895,
+      "candidate_tokens_per_second": 29.15620337223166
+    },
+    "numeric_and_cleanup": {
+      "arrays": 32,
+      "float_values": 1081344,
+      "checkpoints": 4,
+      "full_norm_and_checkpoint_bits_equal_within_chunk": true,
+      "cpu_norm_gate": "abs(native-reference) <= 0.05 + 0.01*abs(reference), every element",
+      "maximum_cpu_norm_absolute_error": 0.0015354156494140625,
+      "sampled_process_DRM_peak_bytes": 1159307264,
+      "tracked_device_bytes_after_drop": 0,
+      "watchdog_process_groups_drained": true
+    },
+    "phase_conditions": {
+      "A0_link_GT_s": 2.5,
+      "B1_link_GT_s": 8.0,
+      "B2_link_GT_s": 2.5,
+      "A3_link_GT_s": 2.5,
+      "link_width": 8,
+      "power_mode": "auto",
+      "memory_clock_MHz": 1500,
+      "core_clock": "1219 MHz except one A3 sample at 1183 MHz",
+      "sampling_interval_nominal_seconds": 0.1
+    },
+    "per_leg_median_seconds": [
+      1.261067903,
+      1.127626815,
+      1.135621284,
+      1.266385182
+    ],
+    "limitations": [
+      "Four-leg comparison has mixed PCIe states; observed warm encoder latency, not isolated kernel causal gain.",
+      "Candidate leg at 2.5 GT/s was faster than both baseline legs at 2.5 GT/s.",
+      "Discrete samples do not prove continuous hardware conditions.",
+      "No power-setting writes or additional performance reruns after this study."
+    ],
+    "evidence": [
+      {
+        "artifact": "wopr-fast1-abba-independent-avicenna-v1.json",
+        "sha256": "352ecb0c4f9882fa80906d486e1d7553643688b596dd3aeb3f31a075fc81b72d"
+      },
+      {
+        "artifact": "wopr-fast1-abba-phases-avicenna-v1.json",
+        "sha256": "fa97ecf69a281b2b5e6e262a630e0e983add1ca3d854eccead6a67557c7a8dfe"
+      }
+    ],
+    "earlier_default0_comparison": {
+      "status": "RETAINED_WITH_LINK_CONFOUNDING",
+      "comparison": [
+        {
+          "chunk": 1,
+          "baseline_median_seconds": 1.578574126,
+          "candidate_median_seconds": 1.1335879355,
+          "candidate_time_reduction_fraction": 0.28189122269954137,
+          "baseline_tokens_per_second": 20.904941653655357,
+          "candidate_tokens_per_second": 29.11110727854072,
+          "fast1_diagnostic_median_seconds": 1.266426923
+        },
+        {
+          "chunk": 8,
+          "baseline_median_seconds": 1.217902272,
+          "candidate_median_seconds": 1.2065391575,
+          "candidate_time_reduction_fraction": 0.009330070861383488,
+          "baseline_tokens_per_second": 27.095770127605117,
+          "candidate_tokens_per_second": 27.350956489781396,
+          "fast1_diagnostic_median_seconds": 1.210518885
+        }
+      ],
+      "numeric_and_cleanup": {
+        "arrays": 80,
+        "float_values": 2703360,
+        "checkpoints": 10,
+        "full_norm_and_checkpoint_bits_equal_within_chunk": true,
+        "cpu_norm_gate": "abs(native-reference) <= 0.05 + 0.01*abs(reference), every element",
+        "maximum_cpu_norm_absolute_error": 0.0015354156494140625,
+        "sampled_process_DRM_peak_bytes": 1169846272,
+        "tracked_device_bytes_after_drop": 0,
+        "watchdog_process_groups_drained": true
+      },
+      "limitations": [
+        "Chunk1 default0 baseline legs sampled at 8 GT/s; candidate legs at 2.5 GT/s.",
+        "Chunk8 baseline links mixed; candidate links 2.5 GT/s; memory clocks varied 625/1500 MHz.",
+        "Fast1 was a single diagnostic leg in this earlier study, not balanced ABBA."
+      ],
+      "evidence": [
+        {
+          "artifact": "wopr-hidden-bench-independent-avicenna-v1.json",
+          "sha256": "bcc06001da549abcadd588aa0b16112a8794608529a5401ae9dbb0e3e9bdf017"
+        },
+        {
+          "artifact": "wopr-hidden-bench-phases-avicenna-v1.json",
+          "sha256": "6bcd74512a7c185995ea75cc33da6661be023e17ea710d47ca94bf7f82215b94"
+        }
+      ]
+    }
+  },
+  "earlier_head_skip_study": {
+    "tokens": 17,
+    "input": "Separate real-text fixture; not the 33-token formula workload",
+    "scope": "Original full-forward versus headless, both consuming every normalized row; chunk8 combines batching and head skipping. Excludes model load/projection. These times must not be combined with 33-token variant gains.",
+    "hosts": {
+      "mycroft": {
+        "cases": [
+          {
+            "chunk": 1,
+            "baseline_mean_seconds": 1.356911229,
+            "hidden_mean_seconds": 0.9035497385,
+            "ratio": 1.5017559866185497,
+            "tracked_peak": 901178768
+          },
+          {
+            "chunk": 8,
+            "baseline_mean_seconds": 1.3617535360000002,
+            "hidden_mean_seconds": 0.3805452615,
+            "ratio": 3.5784272562805257,
+            "tracked_peak": 910371344
+          }
+        ],
+        "sampled_process_DRM_peak_bytes": 1208885248,
+        "evidence": {
+          "artifact": "independent-audit-ampere-v1.json",
+          "sha256": "0fb2b4056efb71e407b6fb3a39930555af45326e1a583bfa7165778e26f3c35b"
+        }
+      },
+      "wopr": {
+        "cases": [
+          {
+            "chunk": 1,
+            "baseline_mean_seconds": 1.195482729,
+            "hidden_mean_seconds": 0.8156152235,
+            "ratio": 1.4657435204187308,
+            "tracked_peak": 901178768
+          },
+          {
+            "chunk": 8,
+            "baseline_mean_seconds": 1.1944287635,
+            "hidden_mean_seconds": 0.6317397215,
+            "ratio": 1.8906975813772697,
+            "tracked_peak": 910371344
+          }
+        ],
+        "sampled_process_DRM_peak_bytes": 1212526592,
+        "evidence": {
+          "artifact": "independent-audit-ampere-v1.json",
+          "sha256": "42b8235fb026b7663f43d86781d49d44f7e5504d6dd3e73fe7a78145ad943b59"
+        }
+      }
+    }
+  }
+}

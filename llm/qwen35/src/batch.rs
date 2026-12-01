@@ -147,11 +147,11 @@ impl Qwen35 {
         &self,
         session: &mut Session,
         tokens: &[u32],
-        n_out: usize,
+        output: hidden::PassOutput,
         tap: Tap,
     ) -> Result<Vec<Vec<f32>>> {
         self.validate_pass(session, tokens)?;
-        if tokens.len() > self.chunk || n_out > 1 || n_out > tokens.len() {
+        if tokens.len() > self.chunk || !output.valid(tokens.len(), 1) {
             return Err(error("invalid batch pass"));
         }
         let _serial = self
@@ -169,7 +169,7 @@ impl Qwen35 {
         s.last = None;
         s.poisoned = true;
         let result = self
-            .run_batch(s, tokens, n_out, &batch, tap)
+            .run_batch(s, tokens, output, &batch, tap)
             .and_then(|rows| {
                 self.gpu.sync()?;
                 Ok(rows)
@@ -400,7 +400,7 @@ impl Qwen35 {
         &self,
         s: &Sess,
         tokens: &[u32],
-        n_out: usize,
+        output: hidden::PassOutput,
         b: &BatchScratch,
         tap: Tap,
     ) -> Result<Vec<Vec<f32>>> {
@@ -669,10 +669,17 @@ impl Qwen35 {
                 0,
             )?;
         }
-        let mut out = Vec::with_capacity(n_out);
-        for a in b.rows.iter().take(n).skip(n - n_out) {
+        let mut out = Vec::with_capacity(output.logit_rows());
+        for (i, a) in b.rows.iter().take(n).enumerate() {
+            let row_output = output.row(i, n);
+            if row_output == hidden::TokenOutput::None {
+                continue;
+            }
             self.norm(&a.x, "output_norm.weight", &a.norm)?;
             tap("result_norm", &a.norm)?;
+            if row_output == hidden::TokenOutput::Hidden {
+                continue;
+            }
             self.mv("output.weight", 0, &a.norm, &a.logits, a)?;
             tap("result_output", &a.logits)?;
             let logits = a.logits.to_f32()?;

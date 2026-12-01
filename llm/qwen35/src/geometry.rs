@@ -125,10 +125,7 @@ impl Geometry {
             if name == "output.weight" && f.tensor(&name).is_none() {
                 continue;
             }
-            let t = f
-                .tensor(&name)
-                .ok_or_else(|| error(format!("missing {name}")))?;
-            validate_tensor(t, &shape)?;
+            super::fused::resolve(f, &g, &name, &shape)?;
         }
         Ok(g)
     }

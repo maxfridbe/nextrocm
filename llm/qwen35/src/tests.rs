@@ -234,3 +234,50 @@ fn q5k_and_q8_rows_are_admitted_with_exact_packed_lengths() {
     };
     assert!(geometry::validate_tensor(&t, &[32, 2]).is_err());
 }
+
+#[test]
+fn fused_projection_views_preserve_rows_bytes_and_budget() {
+    let mut g = geometry();
+    g.width = 256;
+    for ty in [GType::F32, GType::F16, GType::Q8_0, GType::Q4K, GType::Q5K, GType::Q6K] {
+        let path = tmp();
+        let specs = vec![
+            ("blk.0.attn_qkv_gate.weight".into(), ty, vec![(g.channels()+g.inner()) as u64,g.width as u64]),
+            ("blk.0.ssm_beta_alpha.weight".into(),ty,vec![(2*g.v_heads)as u64,g.width as u64]),
+        ];
+        let mut writer=Writer::create(&path,&[],&specs).unwrap();
+        for (_,_,shape) in &specs {writer.data(&vec![0;ty.bytes(shape.iter().product()).unwrap() as usize]).unwrap();}
+        writer.finish().unwrap();
+        let mut f=Gguf::open(&path).unwrap(); std::fs::remove_file(path).unwrap();
+        for (fused,a,b,ra,rb) in [
+            ("attn_qkv_gate.weight","attn_qkv.weight","attn_gate.weight",g.channels(),g.inner()),
+            ("ssm_beta_alpha.weight","ssm_beta.weight","ssm_alpha.weight",g.v_heads,g.v_heads),
+        ] {
+            let parent=f.tensor(&format!("blk.0.{fused}")).unwrap().clone();
+            let first=super::fused::resolve(&f,&g,&format!("blk.0.{a}"),&[ra as u64,g.width as u64]).unwrap();
+            let second=super::fused::resolve(&f,&g,&format!("blk.0.{b}"),&[rb as u64,g.width as u64]).unwrap();
+            assert_eq!(first.offset,parent.offset);
+            assert_eq!(second.offset,first.offset+first.bytes);
+            assert_eq!(first.bytes+second.bytes,parent.bytes);
+            assert_eq!(second.offset+second.bytes,parent.offset+parent.bytes);
+            assert_eq!(first.shard,parent.shard);
+            assert_eq!(second.ty,parent.ty);
+            assert_eq!(Weight::new(&first).unwrap().resident_bytes().unwrap()+Weight::new(&second).unwrap().resident_bytes().unwrap(),parent.bytes as usize);
+            // Either separately named half makes a mixed layout ambiguous.
+            let mixed_path=tmp();
+            let mixed_specs=vec![(parent.name.clone(),ty,parent.shape.clone()),(second.name.clone(),ty,second.shape.clone())];
+            let mut mixed_writer=Writer::create(&mixed_path,&[],&mixed_specs).unwrap();
+            for (_,_,shape) in &mixed_specs {mixed_writer.data(&vec![0;ty.bytes(shape.iter().product()).unwrap() as usize]).unwrap();}
+            mixed_writer.finish().unwrap();
+            let mixed=Gguf::open(&mixed_path).unwrap();std::fs::remove_file(mixed_path).unwrap();
+            assert!(super::fused::resolve(&mixed,&g,&first.name,&first.shape).is_err());
+            let at=f.tensors.iter().position(|t|t.name==parent.name).unwrap();
+            for defect in 0..4 {
+                f.tensors[at]=parent.clone();
+                match defect {0=>f.tensors[at].bytes-=1,1=>f.tensors[at].shape[0]-=1,2=>f.tensors[at].offset=u64::MAX,_=>f.tensors[at].shape[1]-=1}
+                assert!(super::fused::resolve(&f,&g,&first.name,&first.shape).is_err());
+            }
+            f.tensors[at]=parent;
+        }
+    }
+}

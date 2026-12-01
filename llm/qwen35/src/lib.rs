@@ -4,7 +4,9 @@ mod batch;
 mod contract;
 mod expert_cache;
 mod geometry;
+mod fused;
 mod host_mirror;
+mod hidden;
 mod kernels;
 mod prefetch;
 mod profile;
@@ -160,7 +162,8 @@ impl Scratch {
         })
     }
 }
-struct Qwen35 {
+/// Native Qwen3.5 model with owned weights and instance-bound sessions.
+pub struct Qwen35 {
     geom: Geometry,
     gpu: Arc<Gpu>,
     weights: BTreeMap<String, Weight>,
@@ -197,6 +200,17 @@ pub fn load<'g>(
     o: &LoadOptions,
     log: &mut dyn FnMut(String),
 ) -> Result<Box<dyn Engine + 'g>> {
+    Ok(Box::new(load_native(f, gpus, o, log)?))
+}
+
+/// Load the concrete native model for hidden-state encoding. The existing Engine
+/// loader uses this same implementation; no inference or residency policy differs.
+pub fn load_native(
+    f: &Gguf,
+    gpus: &[Arc<Gpu>],
+    o: &LoadOptions,
+    log: &mut dyn FnMut(String),
+) -> Result<Qwen35> {
     let start = Instant::now();
     let geom = Geometry::read(f)?;
     if gpus.len() != 1 || gpus[0].raw().is_null() {
@@ -318,7 +332,7 @@ pub fn load<'g>(
     store.configure(&gpu, f, &weights, model, host_budget, future_device as u64)?;
     log(format!("{} native HIP: {bytes} tracked load bytes; packed non-expert weights resident, 16MiB mapped expert staging, prefill chunk {chunk}",geom.arch));
     let profile = profile::Profile::new(&gpu);
-    Ok(Box::new(Qwen35 {
+    Ok(Qwen35 {
         geom,
         gpu,
         weights,
@@ -337,22 +351,20 @@ pub fn load<'g>(
         bytes: bytes as u64,
         model,
         _reservation: reservation,
-    }))
+    })
 }
 /// Build and size the complete allocation plan without touching the GPU.
 fn weight_plan(f: &Gguf, geom: &Geometry) -> Result<(BTreeMap<String, Weight>, usize)> {
     let mut weights = BTreeMap::new();
     let mut bytes = Scratch::bytes(geom);
-    for (name, _) in geom.specs() {
+    for (name, shape) in geom.specs() {
         // A tied output uses the embedding allocation directly, without a second
         // allocation or a non-owning view stored beyond its owner's lifetime.
         if name == "output.weight" && f.tensor(&name).is_none() {
             continue;
         }
-        let t = f
-            .tensor(&name)
-            .ok_or_else(|| error(format!("missing {name}")))?;
-        let w = Weight::new(t)?;
+        let t = fused::resolve(f, geom, &name, &shape)?;
+        let w = Weight::new(&t)?;
         bytes = bytes
             .checked_add(w.resident_bytes()?)
             .ok_or_else(|| error("resident size overflow"))?;
@@ -525,7 +537,7 @@ impl Qwen35 {
         token: u32,
         a: &Scratch,
         tap: Tap,
-        want_logits: bool,
+        output: hidden::TokenOutput,
     ) -> Result<Vec<f32>> {
         let g = &self.geom;
         let k = &self.kernels;
@@ -724,12 +736,16 @@ impl Qwen35 {
         }
         // Like the reference engine's prompt passes, only materialize requested
         // output rows. Intermediate tokens still update every layer's state.
-        if !want_logits {
+        if output == hidden::TokenOutput::None {
             s.pos += 1;
             return Ok(Vec::new());
         }
         self.norm(&a.x, "output_norm.weight", &a.norm)?;
         tap("result_norm", &a.norm)?;
+        if output == hidden::TokenOutput::Hidden {
+            s.pos += 1;
+            return Ok(Vec::new());
+        }
         self.mv("output.weight", 0, &a.norm, &a.logits, a)?;
         tap("result_output", &a.logits)?;
         let logits = a.logits.to_f32()?;

@@ -1,0 +1,43 @@
+{
+  "scope": "Optional native Plato donor experiment; no automatic Qwen35 family selection or general-model admission.",
+  "donor": {
+    "repository": "ggml-org/Qwen3.5-0.8B-GGUF",
+    "revision": "1c0b5292de5ccd62235595d1557c0d70d46c3d9d",
+    "file": "Qwen3.5-0.8B-Q8_0.gguf",
+    "bytes": 833590240,
+    "sha256": "49738991d8d1441056f9048043a518bf61ff8c83bb51eed9b621358f7797da30"
+  },
+  "source_sha256": {
+    "kernels/llm/qwen35/two_rows.hip": "caee5cdbf1d82502b17f97c7f6ef016c13622b53b43d4e9546638b19b7841aa7",
+    "tooling/platos-key/operator.cpp": "92f053e70da101b305564f5ab1cedff01cba9e82dc1a07c211e4b8c0390866a8"
+  },
+  "operator_validation": {
+    "per_target_cases": 180,
+    "per_control_full_output_values": 109956,
+    "rejects_per_target": 165,
+    "nonQ8_F32_checks_per_target": 11,
+    "targets": [
+      "gfx803",
+      "gfx1035"
+    ],
+    "evidence_scope": "Reviewed executed validator full-bit original/specialized/candidate and full-row independent decoded F64 checks; retained native logs and raw watchdog memory samples, not independently retained GPU array dumps.",
+    "frozen_source_archive_sha256": "a22ce0b888c752babdbe97e552a5a21486fdb3c5977ddc465cf20432a6ef63e6",
+    "validator_delta": "Only post-measurement 350ms context hold added before execution; no arithmetic or test coverage change."
+  },
+  "validated_variants": {
+    "gfx803": {
+      "sha256": "a9826c7b193ebdd470a0fd103cb3f0405d6be7166d756475eab3b46e8b7a0cbe",
+      "exports": [
+        "nq35_mv"
+      ],
+      "float32_denorm_mode": 0
+    },
+    "gfx1035": {
+      "sha256": "cf6584da2f69df1c9a2b2b1c8097dc9df95e3aad63798ff1a07da91333453c92",
+      "exports": [
+        "nq35_mv"
+      ],
+      "float32_denorm_mode": 3
+    }
+  }
+}

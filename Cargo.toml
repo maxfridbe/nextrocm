@@ -1,13 +1,14 @@
 [workspace]
 resolver = "2"
 exclude = ["vision/qwen3vl"]
-members = ["image/depthanything", "llm/inkling2", "image/qwenimage21", "image/starvector", "model3d/rignet", "crates/remover", "image/rembg", "audio/voxcpm2", "image/sd15", "llm/qwen3moe", "llm/qwen35", "image/upscale", "llm/stablelm", "audio/lowvram", "audio/vibevoice", "glue/models", "glue/serve", "llm/contract", "image/contract", "model3d/contract", "crates/diffusion", "crates/mesh", "crates/sys", "crates/core", "crates/gguf", "crates/scheduler", "cli/nextrocm", "crates/engine-core", "crates/tok", "crates/ops", "audio/contract", "audio/whisper", "audio/qwen3tts", "crates/codec12hz"]
+members = ["crates/platos-key", "image/depthanything", "llm/inkling2", "image/qwenimage21", "image/starvector", "model3d/rignet", "crates/remover", "image/rembg", "audio/voxcpm2", "image/sd15", "llm/qwen3moe", "llm/qwen35", "image/upscale", "llm/stablelm", "audio/lowvram", "audio/vibevoice", "glue/models", "glue/serve", "llm/contract", "image/contract", "model3d/contract", "crates/diffusion", "crates/mesh", "crates/sys", "crates/core", "crates/gguf", "crates/scheduler", "cli/nextrocm", "crates/engine-core", "crates/tok", "crates/ops", "audio/contract", "audio/whisper", "audio/qwen3tts", "crates/codec12hz"]
 [workspace.package]
 version = "0.1.0"
 edition = "2021"
 rust-version = "1.92"
 license = "MIT"
 [workspace.dependencies]
+nextrocm-platos-key = { path = "crates/platos-key" }
 nextrocm-image-depthanything = { path = "image/depthanything" }
 nextrocm-llm-inkling2 = { path = "llm/inkling2" }
 nextrocm-image-qwenimage21 = { path = "image/qwenimage21" }
