@@ -811,6 +811,7 @@ dependencies = [
  "nextrocm-engine-core",
  "nextrocm-gguf",
  "nextrocm-image",
+ "nextrocm-image-depthanything",
  "nextrocm-image-qwenimage21",
  "nextrocm-image-rembg",
  "nextrocm-image-sd15",
@@ -945,6 +946,17 @@ version = "0.1.0"
 dependencies = [
  "nextrocm-diffusion",
  "nextrocm-engine-core",
+]
+
+[[package]]
+name = "nextrocm-image-depthanything"
+version = "0.1.0"
+dependencies = [
+ "nextrocm-engine-core",
+ "nextrocm-gguf",
+ "nextrocm-image",
+ "serde_json",
+ "sha2",
 ]
 
 [[package]]

@@ -326,6 +326,10 @@ pub trait ImageEngine: Send + Sync {
     /// seconds the load took
     fn load_seconds(&self) -> f64;
     /// make the request's pictures, reporting each step (an error from `progress` stops it there: a cancel)
+    /// Whether this engine estimates relative inverse depth.
+    fn estimates_depth(&self) -> bool { false }
+    /// Depth at the original picture size, row-major F32, near = large.
+    fn depth(&self, _pic: &Picture) -> Result<Vec<f32>> { Err(Error("this model does not estimate depth".into())) }
     fn generate(&self, req: &ImageRequest, progress: &mut dyn FnMut(Step) -> Result<()>) -> Result<Vec<Picture>>;
     /// lines for `status`: its GPUs, memory, what is loaded where
     fn report(&self) -> Vec<String> {

@@ -9,6 +9,7 @@ default = ["starvector-experimental"]
 starvector-experimental = ["dep:nextrocm-image-starvector"]
 
 [dependencies]
+nextrocm-image-depthanything.workspace = true
 nextrocm-image-qwenimage21.workspace = true
 nextrocm-image-starvector = { workspace = true, optional = true, features = ["vision-f32"] }
 nextrocm-model3d.workspace = true

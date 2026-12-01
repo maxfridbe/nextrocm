@@ -84,7 +84,7 @@ int main() {
     def test_all_silo_closures_and_target_exports(self):
         m=json.loads((ROOT/'kernels/build-manifest.json').read_text())
         self.assertEqual(len(m['units']),48)
-        self.assertEqual(len(m['silos']),18)
+        self.assertEqual(len(m['silos']),19)
         for target in ('gfx803','gfx1035'):
             resolved=build.selected_manifest(m,target)
             units={u['source']:u['flags'] for u in resolved['units']}
@@ -98,7 +98,7 @@ int main() {
             self.assertEqual(covered,{u['source'] for u in resolved['units'] if u['kind']!='shared'})
             commands=build.plan(m,target,Path('/unused'),'hipcc')
             compiles=[c for c in commands if '-c' in c]
-            self.assertEqual(len(compiles),49) # reuse identical objects, not duplicate compilation
+            self.assertEqual(len(compiles),50) # reuse identical objects, not duplicate compilation
             exports=next(s['exports'] for s in resolved['silos'] if s['architecture']=='inkling2')
             self.assertEqual('ni2_quant_matvec_batch32' in exports,target=='gfx803')
             self.assertEqual('ni2_depthmix_baseline' in exports,target=='gfx803')

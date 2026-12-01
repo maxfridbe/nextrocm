@@ -1,0 +1,18 @@
+{
+  "upstream": {
+    "repository": "nextcuda",
+    "revision": "7475e214f73e72c2183ddc735e89628e3af14558",
+    "path": "kernels/diffusion/nsd_video.inc",
+    "sha256": "8ad8b2c76555b81bff50615f04da751a7db1359eb1e08e874ac827706ece3b07",
+    "function": "vid_pixel_shuffle_add_k"
+  },
+  "shared_baseline_revision": "4e8714a09495bdd990a53b20c9137558377a5422",
+  "reproduction_files_sha256": {
+    "tooling/depth/validate_pixel.py": "b2fd2aecb4be0f77511aeedcc339d1b63fc3a67a19778b94d2028b00183fb59d",
+    "tooling/depth/geometry_test.cpp": "a65d606930d599ef056edfa260c1236d8d9666f44e783719f69817408fc251ad",
+    "kernels/image/depthanything/depth.h": "56e06e3e9c89046f6cf57fb8cbf8da1deb32f953063259795429ccc55ae0b372",
+    "kernels/image/depthanything/depth_geometry.hpp": "29081d3859a4213c35b6d0a9c5e460a62f08e649db4ff88352684976d17509f3",
+    "kernels/image/depthanything/depth.hip": "57fcaff04b662cf81673e8ef7a2a1ebb11b268ce3ec3f33586cd62fece8eab24"
+  },
+  "scope": "Operator source and frozen validator provenance only; model weights and private execution evidence excluded."
+}

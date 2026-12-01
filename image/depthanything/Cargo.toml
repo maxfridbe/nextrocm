@@ -1,0 +1,15 @@
+[package]
+name = "nextrocm-image-depthanything"
+description = "Depth Anything V2 (Small): a picture's relative depth on the GPU (DINOv2-S/14 and the DPT head); Rust and HIP"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+nextrocm-engine-core.workspace = true
+nextrocm-image.workspace = true
+nextrocm-gguf.workspace = true
+
+[dev-dependencies]
+sha2 = "0.10"
+serde_json.workspace = true

@@ -15,11 +15,12 @@ const USAGE: &str = "nextrocm image gen \"<prompt>\" [--model ID] [--size WxH | 
 nextrocm image upscale-check PICTURE REFERENCE.png [upscale's options] (requires >=40 dB per channel and worst error <=16/255)
 nextrocm image serve [MODEL] [--port 8086] [--host 127.0.0.1] [--gpu N] [--set NAME=VALUE] [--wfe] [--out DIR] [--cors ORIGIN]
 nextrocm image start [serve's options] [--slot N] | ps | logs [-f] | stop [--slot N]
-nextrocm image engines\nnextrocm image vectorize PICTURE [--model starvector-1b-im2svg | --dir CHECKPOINT_DIR] [--max-length N] [--beams N] [--greedy] [--top-p P] [--seed S] [--out FILE.svg] [--gpu N]\nnextrocm image vectorize PICTURE --check REFERENCE_DIR [--stages pixels,encoder,prefill,logits,greedy] [--dir CHECKPOINT_DIR]";
+nextrocm image depth PICTURE... [--model ID | --file MODEL] [--out DIR] [--runs N] [--gpu N]\nnextrocm image engines\nnextrocm image vectorize PICTURE [--model starvector-1b-im2svg | --dir CHECKPOINT_DIR] [--max-length N] [--beams N] [--greedy] [--top-p P] [--seed S] [--out FILE.svg] [--gpu N]\nnextrocm image vectorize PICTURE --check REFERENCE_DIR [--stages pixels,encoder,prefill,logits,greedy] [--dir CHECKPOINT_DIR]";
 
 pub fn engines() -> Vec<nextrocm_image::ImageKind> {
     vec![
         nextrocm_image_upscale::kind(),
+        nextrocm_image_depthanything::kind(),
         nextrocm_image_sd15::kind(),
         nextrocm_image_qwenimage21::kind(),
         nextrocm_image_rembg::kind(),
@@ -868,6 +869,7 @@ pub fn cmd(cfg: &Config, args: &[String]) -> Result<(), String> {
         Some("gen") => gen(cfg, rest),
         #[cfg(feature = "starvector-experimental")]
         Some("vectorize") => vectorize_cmd(cfg, rest),
+        Some("depth") => crate::imagedepth::depth_cmd(cfg, rest),
         Some("upscale") => upscale_cmd(cfg, rest, false),
         Some("upscale-check") => upscale_cmd(cfg, rest, true),
         Some("serve") => serve(cfg, rest),

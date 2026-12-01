@@ -3,6 +3,7 @@ mod container;
 mod drives;
 mod host;
 mod image;
+mod imagedepth;
 mod llm;
 mod model3d;
 mod native;

@@ -1,0 +1,136 @@
+{
+  "upstream": {
+    "repository": "https://github.com/maxfridbe/nextcuda",
+    "commit": "7475e214f73e72c2183ddc735e89628e3af14558",
+    "original_files": {
+      "ref.py": "d4ca3b00d88dba967dfb04276167f15c4de1cb7f83ae91c374b47742179e02e2",
+      "compare_upstream.py": "e522b42de376f9fad4d570e92a38040742f25df0f6b263b6f9e87b28c849fa2f"
+    }
+  },
+  "model": {
+    "repository": "depth-anything/Depth-Anything-V2-Small-hf",
+    "revision": "5426e4f0f36572d16453bbda7a8389317b1bef99",
+    "file": "model.safetensors",
+    "bytes": 99173660,
+    "sha256": "3152477ce0d8d6978d76b995120de97cb5b928701fd0f817769f59e249a16b70",
+    "license": "Apache-2.0 (Small checkpoint)"
+  },
+  "cpu_environment": {
+    "torch": "2.9.1+cpu",
+    "transformers": "4.57.3",
+    "numpy": "2.3.5",
+    "pillow": "12.0.0",
+    "safetensors": "0.7.0"
+  },
+  "prospective_gates": {
+    "input_max_absolute": 1e-06,
+    "depth_max_absolute_over_cpu_range": 0.0001,
+    "zero_cpu_range": "exact",
+    "scope": "Every element of every externally pinned fixture; no crop. Limits declared before GPU output review; not the upstream report-only script acceptance policy."
+  },
+  "validation": {
+    "gfx1035": {
+      "status": "MYCROFT_DEPTH_INDEPENDENT_PASS",
+      "arrays": 8,
+      "values_including_rgb_inputs": 5598544,
+      "fixtures": [
+        {
+          "stem": "constant",
+          "values": 268324,
+          "input_max_absolute": 9.685754776000977e-08,
+          "depth_max_absolute": 1.239776611328125e-05,
+          "depth_max_over_range": 2.366774949275632e-06,
+          "network_seconds_including_upload_readback": 3.010830193
+        },
+        {
+          "stem": "edge",
+          "values": 355348,
+          "input_max_absolute": 2.384185791015625e-07,
+          "depth_max_absolute": 1.239776611328125e-05,
+          "depth_max_over_range": 2.3773538574863685e-06,
+          "network_seconds_including_upload_readback": 4.981094508
+        },
+        {
+          "stem": "picture_rect",
+          "values": 507640,
+          "input_max_absolute": 4.76837158203125e-07,
+          "depth_max_absolute": 2.5987625122070312e-05,
+          "depth_max_over_range": 1.3703884699285851e-05,
+          "network_seconds_including_upload_readback": 10.267675417
+        },
+        {
+          "stem": "scene_square",
+          "values": 268324,
+          "input_max_absolute": 4.76837158203125e-07,
+          "depth_max_absolute": 0.00013256072998046875,
+          "depth_max_over_range": 1.844532698920245e-05,
+          "network_seconds_including_upload_readback": 2.962223856
+        }
+      ],
+      "tracked_live": 0,
+      "tracked_peak": 965612636,
+      "sampled_drm_peak": 837238784,
+      "memory_samples": 387,
+      "process_group_empty": true,
+      "identity_sha256": {
+        "executable": "d4cbac9d93f4a3ea578e7223bf291cc8b4c4ba0a084a8f19414ee0cc8dbbcaa3",
+        "shared": "665e6f1140a3b92f52f5032919d143cb95a95c6fb456ea0f26668a98450c98c9",
+        "silo": "41b03fc72c9f1b91e5458e5f15c88c9612aeb3287cbf005b9f5e20cd9aef7dbb",
+        "model": "3152477ce0d8d6978d76b995120de97cb5b928701fd0f817769f59e249a16b70"
+      },
+      "private_audit_sha256": "203488b4527b452fa89fd57209f7121a500202a776922c6f885bc1d150a135c6"
+    },
+    "gfx803": {
+      "status": "WOPR_DEPTH_INDEPENDENT_PASS",
+      "arrays": 8,
+      "values_including_rgb_inputs": 5598544,
+      "fixtures": [
+        {
+          "stem": "constant",
+          "values": 268324,
+          "input_max_absolute": 9.685754776000977e-08,
+          "depth_max_absolute": 6.198883056640625e-06,
+          "depth_max_over_range": 1.183387474637816e-06,
+          "network_seconds_including_upload_readback": 5.377138906
+        },
+        {
+          "stem": "edge",
+          "values": 355348,
+          "input_max_absolute": 2.384185791015625e-07,
+          "depth_max_absolute": 1.0013580322265625e-05,
+          "depth_max_over_range": 1.9201704233543747e-06,
+          "network_seconds_including_upload_readback": 10.460406637
+        },
+        {
+          "stem": "picture_rect",
+          "values": 507640,
+          "input_max_absolute": 4.76837158203125e-07,
+          "depth_max_absolute": 2.7894973754882812e-05,
+          "depth_max_over_range": 1.4709674401985731e-05,
+          "network_seconds_including_upload_readback": 20.848598949
+        },
+        {
+          "stem": "scene_square",
+          "values": 268324,
+          "input_max_absolute": 4.76837158203125e-07,
+          "depth_max_absolute": 4.404783248901367e-05,
+          "depth_max_over_range": 6.129090218084807e-06,
+          "network_seconds_including_upload_readback": 5.416750756
+        }
+      ],
+      "tracked_live": 0,
+      "tracked_peak": 965612636,
+      "sampled_drm_peak": 840790016,
+      "memory_samples": 767,
+      "process_group_empty": true,
+      "identity_sha256": {
+        "executable": "d4cbac9d93f4a3ea578e7223bf291cc8b4c4ba0a084a8f19414ee0cc8dbbcaa3",
+        "shared": "85d09afeb7ea3b980870d2c53f390466224d64f9b630d74e4ca43b0a6fb365a9",
+        "silo": "65ca571268e5243fb881f10b6b63e6a61dd9d29b24199b95952b79b6d84b8b30",
+        "model": "3152477ce0d8d6978d76b995120de97cb5b928701fd0f817769f59e249a16b70"
+      },
+      "private_audit_sha256": "b2a5107778afd3bbf61738201de8c141a051c1b1f748b65af41353b058a08a61"
+    }
+  },
+  "validation_scope": "Two GPUs, four pictures, each native pass repeated with exact output bits. Required pixel-only silo plus pre-existing shared image runtime. No general depth-quality, video, browser or live service admission claim from these captures."
+}

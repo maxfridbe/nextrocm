@@ -1418,6 +1418,28 @@
         }
       ],
       "variants": []
+    },
+    {
+      "architecture": "depth-anything-v2",
+      "kind": "image",
+      "scope": "F32 pixel shuffle only; remaining Depth operations resolve through unchanged shared speech/vision. New-layout target/model admission remains required.",
+      "exports": [
+        "ns_depth_pixel_shuffle_add"
+      ],
+      "units": [
+        {
+          "source": "kernels/image/depthanything/depth.hip",
+          "flags": [
+            "-std=c++17",
+            "-O2",
+            "-fPIC",
+            "-ffp-contract=off",
+            "-fno-unsafe-math-optimizations",
+            "-fno-approx-func"
+          ]
+        }
+      ],
+      "variants": []
     }
   ],
   "provenance": {
@@ -1435,6 +1457,18 @@
         "-O2",
         "-fPIC",
         "-Ikernels/ns"
+      ]
+    },
+    {
+      "source": "kernels/image/depthanything/depth.hip",
+      "kind": "image",
+      "flags": [
+        "-std=c++17",
+        "-O2",
+        "-fPIC",
+        "-ffp-contract=off",
+        "-fno-unsafe-math-optimizations",
+        "-fno-approx-func"
       ]
     }
   ]

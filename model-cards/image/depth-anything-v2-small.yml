@@ -1,0 +1,22 @@
+id: depth-anything-v2-small
+kind: image
+arch: depth-anything-v2
+license: apache-2.0
+commercial: true
+title: 'Depth Anything V2 Small (relative depth from a picture)'
+about: 'Depth Anything V2 Small (24.8M parameters): native image depth CLI, relative inverse depth with near objects bright. DINOv2-S/14 and DPT in float32 on one AMD GPU; Small only. No video-control or depth web UI in this port.'
+gpus: '0'
+vram_gib: 2.0 # <=1,669,493,508 tensor bytes + 256 MiB driver allowance; free-memory reserve is separate
+defaults: {}
+env: {}
+silo:
+  required: true
+  variant: none
+files:
+  model:
+    key: depth-anything-v2-small
+    url: https://huggingface.co/depth-anything/Depth-Anything-V2-Small-hf/resolve/5426e4f0f36572d16453bbda7a8389317b1bef99/model.safetensors
+    size: 99173660
+    sha256: 3152477ce0d8d6978d76b995120de97cb5b928701fd0f817769f59e249a16b70
+    path: depth-anything-v2-small/model.safetensors
+guide: guides/depth.md

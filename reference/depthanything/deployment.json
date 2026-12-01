@@ -1,0 +1,90 @@
+{
+  "schema": 1,
+  "date": "2026-11-30",
+  "status": "INSTALLED_REGISTERED_CLI_VALIDATED_BOTH_HOSTS",
+  "cli_sha256": "a62e32576e86e559f721ca68c00e89b8ded0f18a4cb9fe0a3024fc7214a0d212",
+  "model_sha256": "3152477ce0d8d6978d76b995120de97cb5b928701fd0f817769f59e249a16b70",
+  "scope": "Installed image depth --model depth-anything-v2-small, required pixel-only silo and existing shared image runtime. One rectangular fixture checked in full against CPU input/depth arrays, following separate four-fixture validation. No browser or video support claim. CLI exposes no allocator-drop counters; --runs 2 measures timing, not saved repeat equality.",
+  "hosts": {
+    "mycroft": {
+      "architecture": "gfx1035",
+      "deployment_status": "DEPLOYED_HEALTHY",
+      "registry_before": 31,
+      "registry_after": 34,
+      "added_ids": [
+        "voxcpm2",
+        "vibevoice-1.5b-int8",
+        "depth-anything-v2-small"
+      ],
+      "existing_registry_objects_preserved": true,
+      "registry_sha256": "e72261813a36e8e8a1ed6e532c4784235a62116e30c5f16678e606f87153744e",
+      "deployment_receipt_sha256": "3b9d7c6fea3c8cdbdf2aab8df890ed0f42c7f913d9bf2698c1e23c6eb3ccdee7",
+      "independent_cli_audit_sha256": "4244c839819f9def4da2888fd7e690a07fd5b28c78233d6607c270f62ba5f5f4",
+      "watch_report_sha256": "1a634dde821fe40cec9123ec66791376ff4b5e68ecbaa528ea22f0e5a976710b",
+      "job_sha256": "8bfb917e8ca384a0f18876e54d69c0276499a0293c0e22b4326ae8cd3a7d4624",
+      "shared_sha256": "665e6f1140a3b92f52f5032919d143cb95a95c6fb456ea0f26668a98450c98c9",
+      "silo_sha256": "41b03fc72c9f1b91e5458e5f15c88c9612aeb3287cbf005b9f5e20cd9aef7dbb",
+      "arrays": {
+        "input": {
+          "values": 1522920,
+          "max_absolute_error": 4.76837158203125e-07,
+          "reference_span": 4.757904052734375,
+          "max_over_range": 1.0022000295047689e-07,
+          "native_sha256": "74f5bc5ddc44b1670a5815203ee2e6f7c59637652826ebf62cc05c7c3ec87ef7",
+          "reference_sha256": "2985c496ca0510b4c44b4b08834cafa9dbf694ce83ff9ab6fb08091a7adbb307"
+        },
+        "depth": {
+          "values": 507640,
+          "max_absolute_error": 2.5987625122070312e-05,
+          "reference_span": 1.896369218826294,
+          "max_over_range": 1.3703884699285851e-05,
+          "native_sha256": "18b2a1312002c75982d5ac243b18a08010a1ed5605ad57bd21dcd0f57f186816",
+          "reference_sha256": "6204886384728d45201fc1b20319ff31890119d44e9444818aa3b76d60625cd0"
+        }
+      },
+      "sampled_drm_peak_bytes": 837218304,
+      "process_group_empty": true,
+      "reported_mean_ms_per_picture_two_timing_runs": 10319.6,
+      "timing_scope": "Preprocessing, network and final resize; excludes model load and PNG/file writing."
+    },
+    "wopr": {
+      "architecture": "gfx803",
+      "deployment_status": "DEPLOYED_HEALTHY",
+      "registry_before": 4,
+      "registry_after": 5,
+      "added_ids": [
+        "depth-anything-v2-small"
+      ],
+      "existing_registry_objects_preserved": true,
+      "registry_sha256": "0595ec99b7f2776eee2c5187887722658dbdbbaa94e4fbe1285dbc0f52ca6791",
+      "deployment_receipt_sha256": "22e383e85433a13ccbc284d66137913c8279555a385091f7f65cb02ba619c6f8",
+      "independent_cli_audit_sha256": "da231b07e3b758184cd83d441e38a779afc3865f6719910bd3f1babc8b1b6daa",
+      "watch_report_sha256": "9daa7db6fa83be9b191ca3452b1e8f8e2d3c39027c5ebc4fbbf798541ab73d47",
+      "job_sha256": "b44d8f2f8859b5c3bddf5f143f6d55ec3cac983c3ed6a8a0580b8da393381762",
+      "shared_sha256": "85d09afeb7ea3b980870d2c53f390466224d64f9b630d74e4ca43b0a6fb365a9",
+      "silo_sha256": "65ca571268e5243fb881f10b6b63e6a61dd9d29b24199b95952b79b6d84b8b30",
+      "arrays": {
+        "input": {
+          "values": 1522920,
+          "max_absolute_error": 4.76837158203125e-07,
+          "reference_span": 4.757904052734375,
+          "max_over_range": 1.0022000295047689e-07,
+          "native_sha256": "74f5bc5ddc44b1670a5815203ee2e6f7c59637652826ebf62cc05c7c3ec87ef7",
+          "reference_sha256": "2985c496ca0510b4c44b4b08834cafa9dbf694ce83ff9ab6fb08091a7adbb307"
+        },
+        "depth": {
+          "values": 507640,
+          "max_absolute_error": 2.7894973754882812e-05,
+          "reference_span": 1.896369218826294,
+          "max_over_range": 1.4709674401985731e-05,
+          "native_sha256": "13bb337e45925dcdba882d1aac44a781eb025b58351576d6780f5e3699d198ee",
+          "reference_sha256": "6204886384728d45201fc1b20319ff31890119d44e9444818aa3b76d60625cd0"
+        }
+      },
+      "sampled_drm_peak_bytes": 839659520,
+      "process_group_empty": true,
+      "reported_mean_ms_per_picture_two_timing_runs": 21051.2,
+      "timing_scope": "Preprocessing, network and final resize; excludes model load and PNG/file writing."
+    }
+  }
+}

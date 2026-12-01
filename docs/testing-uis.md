@@ -109,3 +109,7 @@ Both were tested through that deployed front door on the 680M. The
 [deployment record](deployments/mycroft-2026-11-23.md) includes results and rollback
 instructions; test workers were unloaded afterward so normal model loading
 remains available.
+
+## Depth estimation uses the CLI
+
+Depth Anything V2 Small is installed and its registered CLI path has been tested on Mycroft and WOPR. It has no depth web panel. Use the [Depth CLI guide](depth-port.md) for `image depth`, required silo settings, PNG/F32 outputs and the measured validation results. An enabled Depth model card does not imply an image-UI workflow.
