@@ -860,7 +860,7 @@ fn stop(cfg: &Config) -> Result<(), String> {
     let _ = http::call(
         &Target::Unix(cfg.socket()),
         "POST",
-        "/server/shutdown",
+        "/internal_api/server/shutdown",
         None,
     );
     let start = Instant::now();

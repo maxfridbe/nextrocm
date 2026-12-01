@@ -273,7 +273,7 @@ impl Studio {
         match http::call(
             &Target::Unix(self.socket.clone()),
             "GET",
-            "/engine/status",
+            "/internal_api/engine/status",
             None,
         ) {
             Ok(v) => v["gpus"].as_array().is_some_and(|g| {
@@ -443,7 +443,7 @@ impl Studio {
             .into_iter()
             .find(|(_, side)| side["job"]["reentrant_id"] == r)?;
         Some(
-            json!({"queued": false, "state": "done", "name": stem, "file": format!("/out/{stem}.mp4"), "job": side["job"],
+            json!({"queued": false, "state": "done", "name": stem, "file": format!("/internal_api/out/{stem}.mp4"), "job": side["job"],
                     "frames": side["frames"], "seconds": side["job"]["seconds"]}),
         )
     }
@@ -742,7 +742,7 @@ impl Studio {
 
     fn route(&self, stream: &TcpStream, req: http::Request) -> http::Result<()> {
         let path = req.path.clone();
-        if path.starts_with("/engine/") {
+        if path.starts_with("/internal_api/engine/") {
             if let Err(e) = http::forward(stream, &Target::Unix(self.socket.clone()), &req) {
                 let _ = http::respond(
                     stream,
@@ -753,7 +753,7 @@ impl Studio {
             return Ok(());
         }
         if req.method == "POST" {
-            if let Some(m) = path.strip_prefix("/rpc/") {
+            if let Some(m) = path.strip_prefix("/internal_api/studio/") {
                 if req.target.contains('?') {
                     return http::respond(
                         stream,

@@ -41,6 +41,7 @@ const FEATURES: &[&str] = &[
     "system.busy.slots",
     "system.ping",
     "system.version",
+    "system.files.get",
     "system.files.stat",
     "system.files.delete",
     "jobs.image",
@@ -615,7 +616,7 @@ impl Home {
                 q[k] = b[k].clone();
             }
         }
-        let r = relay(&t, "POST", "/v1/audio/speech", Some(&q), 600)?;
+        let r = relay(&t, "POST", "/internal_api/v1/audio/speech", Some(&q), 600)?;
         let url = r["data"][0]["url"]
             .as_str()
             .ok_or_else(|| (502, format!("the speech server answered {r}")))?;
@@ -718,7 +719,7 @@ impl Home {
         let (st, mut v) = match http::call_status(
             &self.target("video"),
             "POST",
-            &format!("/rpc/{method}"),
+            &format!("/internal_api/studio/{method}"),
             Some(b),
             120,
         ) {
@@ -770,7 +771,7 @@ impl Home {
         for k in ["file", "preview"] {
             if let Some(f) = r[k]
                 .as_str()
-                .and_then(|f| f.strip_prefix("/out/"))
+                .and_then(|f| f.strip_prefix("/internal_api/out/").or_else(|| f.strip_prefix("/out/")))
                 .map(str::to_string)
             {
                 r[k] = json!(url("files", &f));
@@ -832,7 +833,7 @@ impl Home {
             call_for(
                 &crate::http::Target::Unix(dir.join("nextrocm.sock")),
                 "GET",
-                "/server/requests",
+                "/internal_api/server/requests",
                 None,
                 3,
             )
@@ -858,7 +859,7 @@ impl Home {
             let st = call_for(
                 &self.target("video"),
                 "POST",
-                "/rpc/status",
+                "/internal_api/studio/status",
                 Some(&json!({})),
                 10,
             )
@@ -1041,6 +1042,7 @@ impl Home {
                           "maintenance": self.maintenance().map(|n| super::maint::public(&n))}),
                 )
             }
+            ("system", "files.get") => self.file_get(b),
             ("system", "files.stat" | "files.delete") => self.file_op(m.name, b),
             ("system", "models") => {
                 let cards = self.named_cards(&all);
@@ -1197,7 +1199,7 @@ impl Home {
                 let v = call_for(
                     &crate::http::Target::Unix(dir.join("nextrocm.sock")),
                     "GET",
-                    "/server/requests",
+                    "/internal_api/server/requests",
                     None,
                     5,
                 )
@@ -1286,7 +1288,7 @@ impl Home {
                 let t = self.ensure(&id)?;
                 let mut body = b.clone();
                 body["model"] = json!(id);
-                relay(&t, "POST", "/v1/ocr", Some(&body), 3600)
+                relay(&t, "POST", "/internal_api/ocr", Some(&body), 3600)
             }
             ("image", "generate") | ("image", "edit") => {
                 let id = if b["model"].as_str().is_some_and(|x| !x.is_empty()) {
@@ -1323,9 +1325,9 @@ impl Home {
                     body["response_format"] = json!("url");
                 }
                 let path = if m.name == "edit" {
-                    "/v1/images/edits"
+                    "/internal_api/v1/images/edits"
                 } else {
-                    "/v1/images/generations"
+                    "/internal_api/v1/images/generations"
                 };
                 relay(&t, "POST", path, Some(&body), 3600)
             }
@@ -1362,7 +1364,7 @@ impl Home {
                 self.sent(job);
                 let mut body = b.clone();
                 body["model"] = json!(id);
-                relay(&t, "POST", "/v1/images/vectorize", Some(&body), 3600)
+                relay(&t, "POST", "/internal_api/images/vectorize", Some(&body), 3600)
             }
             ("image", "remove_background") => {
                 let id = if b["model"].as_str().is_some_and(|x| !x.is_empty()) {
@@ -1408,7 +1410,7 @@ impl Home {
                 relay(
                     &t,
                     "POST",
-                    "/v1/images/remove-background",
+                    "/internal_api/images/remove-background",
                     Some(&body),
                     3600,
                 )
@@ -1425,7 +1427,7 @@ impl Home {
                         body["response_format"] = json!("url");
                     }
                     return self.relay_with_room(&id, &|| {
-                        relay(&t, "POST", "/v1/images/upscale", Some(&body), 3600)
+                        relay(&t, "POST", "/internal_api/images/upscale", Some(&body), 3600)
                     });
                 }
                 // a clip made here: its path (the same machine), not its bytes
@@ -1455,7 +1457,7 @@ impl Home {
                     body["path"] = json!(path.to_string_lossy());
                 }
                 self.relay_with_room(&id, &|| {
-                    relay(&t, "POST", "/v1/videos/upscale", Some(&body), 86400)
+                    relay(&t, "POST", "/internal_api/videos/upscale", Some(&body), 86400)
                 })
             }
             ("audio", "transcribe") => {
@@ -1465,7 +1467,7 @@ impl Home {
                 self.sent(job);
                 let mut body = b.clone();
                 body["model"] = json!(id);
-                relay(&t, "POST", "/v1/audio/transcriptions", Some(&body), 7200)
+                relay(&t, "POST", "/internal_api/v1/audio/transcriptions", Some(&body), 7200)
             }
             ("audio", "generate" | "speak") => {
                 let mut b = b.clone();
@@ -1502,7 +1504,7 @@ impl Home {
                 let mut body = b.clone();
                 body["model"] = json!(id);
                 body["response_format"] = json!("url");
-                relay(&t, "POST", "/v1/audio/speech", Some(&body), 3600)
+                relay(&t, "POST", "/internal_api/v1/audio/speech", Some(&body), 3600)
             }
             ("model3d", "tool") => self.mesh_tool(b),
             ("model3d", "generate" | "rig") => {
@@ -1559,7 +1561,7 @@ impl Home {
                 relay(
                     &t,
                     "POST",
-                    &format!("/v1/model3d/{}", m.name),
+                    &format!("/internal_api/model3d/{}", m.name),
                     Some(&body),
                     7200,
                 )
@@ -1580,7 +1582,7 @@ impl Home {
                 } else {
                     json!({"max_request_bytes": 256u64 << 20})
                 };
-                let mut v = match call_for(&t, "GET", "/api/info", None, 5) {
+                let mut v = match call_for(&t, "GET", "/internal_api/info", None, 5) {
                     Ok(i) if s(&i, "model") == id => {
                         json!({"loaded": true, "model": id, "info": i})
                     }
@@ -1595,11 +1597,11 @@ impl Home {
                 Ok(v)
             }
             ("image" | "audio" | "model3d", "progress") => {
-                Ok(call_for(&t, "GET", "/api/progress", None, 5)
+                Ok(call_for(&t, "GET", "/internal_api/progress", None, 5)
                     .unwrap_or(json!({"busy": false, "loaded": false})))
             }
             ("image" | "audio" | "model3d", "history") => {
-                Ok(call_for(&t, "GET", "/api/history", None, 10).unwrap_or(json!({"data": []})))
+                Ok(call_for(&t, "GET", "/internal_api/history", None, 10).unwrap_or(json!({"data": []})))
             }
             ("image" | "audio" | "model3d", "status") => self.job_status(m.kind, b),
             ("image" | "audio" | "model3d", "jobs") => self.job_list(m.kind, b),
@@ -1689,7 +1691,7 @@ impl Home {
             }
             ("video", method) => {
                 self.video_ensure()?;
-                let v = call_for(&t, "POST", &format!("/rpc/{method}"), Some(b), 120)
+                let v = call_for(&t, "POST", &format!("/internal_api/studio/{method}"), Some(b), 120)
                     .map_err(|e| (502, e))?;
                 Ok(v.get("result").cloned().unwrap_or(v))
             }
@@ -2000,11 +2002,19 @@ impl Home {
                     "name: a plain file name (the last part of its URL)".to_string(),
                 )
             })?;
+        if kind == "voice" {
+            if op != "files.stat" {
+                return Err((400, "kind voice: audio.voices.remove removes a voice".into()));
+            }
+            let v = name.trim_end_matches(".wav");
+            let p = self.voices().sample_path(v).ok_or_else(|| (404, format!("no saved voice {v}")))?;
+            return crate::files::stat(&p).map_err(|e| (404, e));
+        }
         if kind == "video" {
             let (st, v) = http::call_status(
                 &self.target("video"),
                 "POST",
-                &format!("/rpc/{op}"),
+                &format!("/internal_api/studio/{op}"),
                 Some(&json!({"name": name})),
                 120,
             )
@@ -2062,10 +2072,63 @@ impl Home {
         Ok(json!({"deleted": [name]}))
     }
 
+    fn file_source(&self, kind: &str, name: &str) -> Result<(std::path::PathBuf, &'static str), Fail> {
+        let missing = || (404, format!("no {kind} file {name}"));
+        let plain = crate::files::plain(name).ok_or_else(|| (400, "name: a plain file name (the last part of its URL)".to_string()))?;
+        let ext = plain.rsplit_once('.').map(|(_, e)| e.to_ascii_lowercase()).unwrap_or_default();
+        let local = |dir: std::path::PathBuf, t: &'static str| {
+            let up = plain.starts_with("up_");
+            let p = if up { dir.join("uploads").join(plain) } else { dir.join(plain) };
+            if p.is_file() { Ok((p, t)) } else { Err(missing()) }
+        };
+        match kind {
+            "image" => {
+                let t = match ext.as_str() {
+                    "png" => "image/png",
+                    "jpg" | "jpeg" => "image/jpeg",
+                    "webp" => "image/webp",
+                    "mp4" => "video/mp4",
+                    _ => return Err(missing()),
+                };
+                local(self.out_dir("image"), t)
+            }
+            "audio" if ext == "wav" => local(self.out_dir("audio"), "audio/wav"),
+            "model3d" => {
+                // a settings .json beside a mesh goes out as bytes: application/json is the envelope's alone
+                let t = match ext.as_str() {
+                    "glb" => "model/gltf-binary",
+                    "png" => "image/png",
+                    "jpg" | "jpeg" => "image/jpeg",
+                    "webp" => "image/webp",
+                    "obj" | "json" => "application/octet-stream",
+                    _ => return Err(missing()),
+                };
+                local(self.out_dir("model3d"), t)
+            }
+            "voice" => {
+                let v = plain.trim_end_matches(".wav");
+                self.voices().sample_path(v).map(|p| (p, "audio/wav")).ok_or_else(|| (404, format!("no saved voice {v}")))
+            }
+            "video" => Err((409, "no video model is enabled".into())),
+            "audio" => Err(missing()),
+            _ => Err((400, "kind: image, audio, video, model3d or voice".into())),
+        }
+    }
+
+    /// One bounded chunk; offset zero includes the whole file hash.
+    fn file_get(&self, b: &Value) -> Result<Value, Fail> {
+        let kind = s(b, "kind");
+        let name = s(b, "name");
+        let offset = b.get("offset").map_or(Ok(0), |v| v.as_u64().ok_or_else(|| (400, "offset: a nonnegative integer".into())))?;
+        let length = b.get("length").map_or(Ok(crate::files::CHUNK), |v| v.as_u64().filter(|n| (1..=crate::files::CHUNK).contains(n)).ok_or_else(|| (400, "length: 1 through 16777216 bytes".into())))?;
+        let (path, content_type) = self.file_source(&kind, &name)?;
+        crate::files::chunk(&path, &kind, &name, content_type, offset, length)
+    }
+
     /// image.canvases.list: the model's tested sizes, with the time measured on the pictures kept
     fn image_canvases(&self, b: &Value, all: &[Value]) -> Result<Value, Fail> {
         let id = self.pick("image", b, all)?;
-        let hist = call_for(&self.file_target("image"), "GET", "/api/history", None, 10)
+        let hist = call_for(&self.file_target("image"), "GET", "/internal_api/history", None, 10)
             .unwrap_or(json!({"data": []}));
         let def = all
             .iter()
@@ -2117,7 +2180,7 @@ impl Home {
                 }
             })
             .collect();
-        write!(c, "POST /api/upload?name={q} HTTP/1.1\r\nHost: studio\r\nContent-Length: {}\r\nConnection: close\r\n\r\n", data.len())
+        write!(c, "POST /internal_api/upload?name={q} HTTP/1.1\r\nHost: studio\r\nContent-Length: {}\r\nConnection: close\r\n\r\n", data.len())
             .and_then(|_| c.write_all(data)).map_err(|e| (502, e.to_string()))?;
         let mut out = Vec::new();
         c.read_to_end(&mut out).map_err(|e| (502, e.to_string()))?;
@@ -2169,7 +2232,7 @@ impl Home {
             call_for(
                 &self.target("video"),
                 "POST",
-                "/rpc/engines.list",
+                "/internal_api/studio/engines.list",
                 Some(&json!({})),
                 3,
             )
@@ -2312,6 +2375,7 @@ impl Home {
             }
             paths.insert(path, ops);
         }
+        openai::mark_legacy_files(&mut paths);
         let mut schemas = rpcgen::components(&table::infos()).unwrap_or_default();
         // the /v1 routes' types beside the methods'
         for (k, v) in rpcgen::route_components(&openai::infos()).unwrap_or_default() {

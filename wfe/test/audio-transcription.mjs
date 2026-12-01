@@ -23,14 +23,14 @@ await uploadRecording({name:'x.wav',size:65*1024*1024});assert.match(state.error
 readFails=true;await uploadRecording({name:'x.wav',size:5});assert.match(state.error,/read/);readFails=false;
 const input=nodes(Transcribe()).find(n=>n.data?.attrs?.type==='file');input.data.on.change({target:{files:[{name:'voice.wav',size:5}],value:'voice.wav'}});await new Promise(setImmediate);
 assert.equal(state.recording.name,'voice.wav');state.recording.language='de';state.recording.prompt=' Names ';state.recording.translate=true;
-await transcribe();assert.deepEqual(JSON.parse(calls[0].init.body),{model:'whisper',audio:state.recording.audio,language:'de',prompt:'Names',words:true,translate:true});
+await transcribe();assert.equal(calls[0].url,'internal_api/v1/audio/transcriptions');assert.deepEqual(JSON.parse(calls[0].init.body),{model:'whisper',audio:state.recording.audio,language:'de',prompt:'Names',words:true,translate:true});
 assert.equal(state.transcript.text,transcript.text);assert.equal(state.busy,false);
 const output=nodes(TranscriptResult());assert.ok(output.some(n=>n.data?.attrs?.download==='transcript.txt'));assert.ok(output.some(n=>n.data?.attrs?.download==='transcript.json'));assert.ok(!output.some(n=>n.data?.props?.innerHTML));assert.match(text(TranscriptResult()),/Timed segments/);
 state.info.recogniser={languages:['en'],words:false,translate:false};state.recording.language='';await transcribe();assert.equal(JSON.parse(calls.at(-1).init.body).words,false);assert.equal(JSON.parse(calls.at(-1).init.body).translate,false);
 state.recording.language='xx';let before=calls.length;await transcribe();assert.equal(calls.length,before);state.recording.language='';
 fail=true;await transcribe();assert.match(state.error,/bad audio/);assert.equal(state.busy,false);fail=false;await transcribe();assert.equal(state.status,'done');
 malformed=true;await transcribe();assert.match(state.error,/invalid transcript/);malformed=false;
-hold=true;const pending=transcribe();await new Promise(setImmediate);before=calls.length;await transcribe();await uploadRecording({name:'other.wav',size:4});assert.equal(calls.length,before);assert.equal(state.recording.name,'voice.wav');await cancelTranscription();assert.equal(calls.at(-1).url,'api/cancel');hold=false;release();await pending;
+hold=true;const pending=transcribe();await new Promise(setImmediate);before=calls.length;await transcribe();await uploadRecording({name:'other.wav',size:4});assert.equal(calls.length,before);assert.equal(state.recording.name,'voice.wav');await cancelTranscription();assert.equal(calls.at(-1).url,'internal_api/cancel');hold=false;release();await pending;
 await uploadRecording({name:'replacement.wav',size:4});assert.equal(state.transcript,null);
 acceptInfo({model:'music',speech:null});state.form.prompt='music';assert.equal(canGo(),true);assert.match(text(App()),/Songs/);assert.doesNotMatch(text(App()),/Word timestamps/);
 acceptInfo({model:'tts',speech:{voices:[],languages:['en'],events:[],requires:'none'}});state.form.text='hello';assert.equal(canGo(),true);assert.match(text(App()),/Speech/);

@@ -195,12 +195,14 @@ pub fn switch(args: &[String]) -> Result<(), String> {
             .unwrap_or("127.0.0.1:8085")
             .to_string(),
     );
-    let studio = opt(args, "--studio").unwrap_or("http://127.0.0.1:8090/rpc/llm.mode");
+    let studio = opt(args, "--studio")
+        .unwrap_or("http://127.0.0.1:8090/internal_api/studio/llm.mode")
+        .replace("/rpc/llm.mode", "/internal_api/studio/llm.mode");
     let mut sw = Switch::new(
         list,
         aliases,
         upstream,
-        studio,
+        &studio,
         secs(args, "--wait", 420.0)?,
         secs(args, "--in-use", 90.0)?,
     )?;

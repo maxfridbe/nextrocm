@@ -8,7 +8,13 @@ import type { GenAnswer, Picture } from "./types.js";
 export function here(u: string): string {
   if (/^(data|blob):/.test(u)) return u;
   const p = /^https?:\/\//.test(u) ? new URL(u).pathname : u;
-  return p.startsWith("/") ? p.slice(1) : p;
+  // Absolute worker links may include the front door page prefix.
+  const local = p.replace(/^\/?open\/[^/]+\//, "");
+  const file = /^\/?v1\/[^/]+\/files\/(.+)$/.exec(local);
+  if (file) return `internal_api/files/${file[1]}`;
+  const voice = /^\/?v1\/audio\/voices\/(.+)$/.exec(local);
+  if (voice) return `internal_api/voices/${voice[1]}`;
+  return local.startsWith("/") ? local.slice(1) : local;
 }
 
 const r = routes();

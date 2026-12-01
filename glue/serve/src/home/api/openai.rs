@@ -52,7 +52,12 @@ fn need(h: &Arc<Home>, k: &str) -> Result<(), Fail> {
 }
 
 fn pass(cx: &mut Cx, t: &http::Target) -> Result<Sent<()>, Fail> {
-    http::forward(&mut cx.s, t, &cx.req).map_err(|e| (502, e))?;
+    // Public OpenAI image/audio endpoints terminate at the front door.
+    if matches!(cx.req.path.as_str(), "/v1/images/generations" | "/v1/images/edits" | "/v1/audio/speech" | "/v1/audio/transcriptions") {
+        http::forward_to(&mut cx.s, t, &cx.req, &format!("/internal_api{}", cx.req.target)).map_err(|e| (502, e))?;
+    } else {
+        http::forward(&mut cx.s, t, &cx.req).map_err(|e| (502, e))?;
+    }
     Ok(Sent::new())
 }
 
@@ -204,14 +209,15 @@ fn transcriptions(
     pass(cx, &t).map(|_| Sent::new())
 }
 
-/// A picture an answer links (data[].url of image.generate / image.edit); no byte ranges (always the whole file)
+/// DEPRECATED: use system.files.get. A saved picture, available after its worker exits; byte ranges supported.
 #[route(
     get = "/v1/images/files/{name}",
     tags = "files",
-    produces = "image/png, video/mp4"
+    produces = "image/png, video/mp4",
+    ranges = true
 )]
-fn image_file(h: &Arc<Home>, cx: &mut Cx, _req: FileName) -> Result<Sent, Fail> {
-    pass(cx, &h.file_target("image")).map(|_| Sent::new())
+fn image_file(h: &Arc<Home>, cx: &mut Cx, req: FileName) -> Result<Sent, Fail> {
+    result_file(h, cx, "image", &req.name)
 }
 
 /// A song or speech an answer links (data[].url of audio.generate / audio.speak); byte ranges (Range) supported
@@ -221,8 +227,8 @@ fn image_file(h: &Arc<Home>, cx: &mut Cx, _req: FileName) -> Result<Sent, Fail> 
     produces = "audio/wav",
     ranges = true
 )]
-fn audio_file(h: &Arc<Home>, cx: &mut Cx, _req: FileName) -> Result<Sent, Fail> {
-    pass(cx, &h.file_target("audio")).map(|_| Sent::new())
+fn audio_file(h: &Arc<Home>, cx: &mut Cx, req: FileName) -> Result<Sent, Fail> {
+    result_file(h, cx, "audio", &req.name)
 }
 
 /// A mesh an answer links (data[].url of model3d.generate / model3d.rig), or its picture (.png) or its record (.json); from the directory (no 3D server need run)
@@ -285,7 +291,7 @@ fn to_model3d(h: &Arc<Home>, cx: &mut Cx, model: Option<String>, want: &str) -> 
 
 /// A mesh from a picture (image) or several views (images: [{image, side}]); texture, seed, steps, faces; response_format glb or url
 #[route(
-    post = "/v1/model3d/generate",
+    post = "/internal_api/model3d/generate",
     tags = "openai",
     produces = "application/json, model/gltf-binary",
     example = r#"{"image": "data:image/png;base64,iVBORw0...", "texture": true, "response_format": "url"}"#
@@ -300,7 +306,7 @@ fn model3d_generate(
 
 /// A mesh rigged (skeleton and skin weights) or animated (prompt: the motion); mesh as base64 GLB / OBJ, or file: a GLB made here
 #[route(
-    post = "/v1/model3d/rig",
+    post = "/internal_api/model3d/rig",
     tags = "openai",
     produces = "application/json, model/gltf-binary",
     example = r#"{"file": "1792132541-trellis2-42.glb", "response_format": "url"}"#
@@ -331,13 +337,13 @@ fn video_file(h: &Arc<Home>, cx: &mut Cx, req: FileName) -> Result<Sent, Fail> {
             .is_some_and(|k| k.trim().eq_ignore_ascii_case("range"))
     });
     let up = format!(
-        "GET /out/{name} HTTP/1.1\r\nHost: studio\r\n{}Connection: close\r\n\r\n",
+        "GET /internal_api/out/{name} HTTP/1.1\r\nHost: studio\r\n{}Connection: close\r\n\r\n",
         range.map(|r| format!("{r}\r\n")).unwrap_or_default()
     );
     let req = Request {
         method: "GET".into(),
-        path: format!("/out/{name}"),
-        target: format!("/out/{name}"),
+        path: format!("/internal_api/out/{name}"),
+        target: format!("/internal_api/out/{name}"),
         head: up.into_bytes(),
         origin: None,
         host: None,
@@ -361,9 +367,9 @@ fn video_thumb(h: &Arc<Home>, cx: &mut Cx, req: FileName) -> Result<Sent, Fail> 
     }
     let req = Request {
         method: "GET".into(),
-        path: format!("/thumb/{name}"),
-        target: format!("/thumb/{name}"),
-        head: format!("GET /thumb/{name} HTTP/1.1\r\nHost: studio\r\nConnection: close\r\n\r\n")
+        path: format!("/internal_api/thumb/{name}"),
+        target: format!("/internal_api/thumb/{name}"),
+        head: format!("GET /internal_api/thumb/{name} HTTP/1.1\r\nHost: studio\r\nConnection: close\r\n\r\n")
             .into_bytes(),
         origin: None,
         host: None,
@@ -402,7 +408,7 @@ pub(crate) fn table() -> &'static [rpcgen::SyncRoute<Arc<Home>, Cx, Fail>] {
 
 /// The routes, described
 pub(crate) fn infos() -> Vec<rpcgen::RouteInfo> {
-    routes().into_iter().map(|r| r.info).collect()
+    routes().into_iter().filter(|r| r.info.path.starts_with("/v1/")).map(|r| r.info).collect()
 }
 
 /// The kind a route is for (the document lists a kind's routes while a model of it is enabled); none: always listed
@@ -412,6 +418,7 @@ pub(crate) fn kind_of(path: &str) -> Option<&'static str> {
         ("/v1/images/", "image"),
         ("/v1/audio/", "audio"),
         ("/v1/model3d/", "model3d"),
+        ("/internal_api/model3d/", "model3d"),
         ("/v1/video/", "video"),
     ]
     .iter()
@@ -451,5 +458,88 @@ pub(crate) fn serve(h: &Arc<Home>, cx: &mut Cx) -> Result<(), Fail> {
         Err(RouteError::Payload(b)) => Err((400, b.0)),
         Err(RouteError::Answer(m)) => Err((500, m)),
         Err(RouteError::Handler(f)) => Err(f),
+    }
+}
+
+/// Legacy result URLs read only the worker's published output types, never arbitrary files.
+fn result_file(h: &Arc<Home>, cx: &mut Cx, kind: &str, name: &str) -> Result<Sent, Fail> {
+    let plain = crate::files::plain(name).ok_or_else(|| (404, format!("no file {name}")))?;
+    let ext = plain.rsplit_once('.').map(|(_, ext)| ext.to_ascii_lowercase()).unwrap_or_default();
+    let mime = match (kind, ext.as_str()) {
+        ("audio", "wav") => "audio/wav",
+        ("image", "png") => "image/png",
+        ("image", "mp4") => "video/mp4",
+        _ => return Err((404, format!("no file {name}"))),
+    };
+    let bytes = std::fs::read(h.out_dir(kind).join(plain)).map_err(|_| (404, format!("no file {name}")))?;
+    let cache = "Cache-Control: max-age=31536000, immutable\r\nAccept-Ranges: bytes\r\n";
+    if let Some((start, end)) = crate::audio::range(&cx.req.head, bytes.len()) {
+        cx.bytes(206, mime, &bytes[start..=end], &format!("{cache}Content-Range: bytes {start}-{end}/{}\r\n", bytes.len()));
+    } else {
+        cx.bytes(200, mime, &bytes, cache);
+    }
+    Ok(Sent::new())
+}
+
+#[cfg(test)]
+mod forwarding_tests {
+    use super::*;
+    use std::io::{Read, Write};
+    use std::net::{TcpListener, TcpStream};
+
+    #[test]
+    fn public_worker_routes_are_rewritten_without_changing_payload_or_chat() {
+        for path in ["/v1/images/generations", "/v1/images/edits", "/v1/audio/speech", "/v1/audio/transcriptions", "/v1/chat/completions", "/internal_api/v1/audio/speech"] {
+            let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+            let target = http::Target::Tcp(listener.local_addr().unwrap().to_string());
+            let worker = std::thread::spawn(move || {
+                let (mut stream, _) = listener.accept().unwrap();
+                let req = http::read_request(&mut stream).unwrap();
+                stream.write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\nOK").unwrap();
+                req
+            });
+            let client_listener = TcpListener::bind("127.0.0.1:0").unwrap();
+            let mut client = TcpStream::connect(client_listener.local_addr().unwrap()).unwrap();
+            let (server, _) = client_listener.accept().unwrap();
+            let body = b"--boundary\r\nraw multipart bytes\0\xff".to_vec();
+            let target_path = format!("{path}?label=keep%20this");
+            let head = format!("POST {target_path} HTTP/1.1\r\nHost: local\r\nContent-Type: multipart/form-data; boundary=boundary\r\nX-Test: unchanged\r\nContent-Length: {}\r\nConnection: keep-alive\r\n\r\n", body.len()).into_bytes();
+            let mut cx = Cx { s: http::Conn::Tcp(server), req: http::Request { method:"POST".into(), path:path.into(),target:target_path.clone(),head,origin:None,host:Some("local".into()),body:body.clone() },cors:String::new() };
+            pass(&mut cx,&target).unwrap();
+            assert_eq!(cx.req.path,path); // proxying must not mutate the public request identity
+            drop(cx);
+            let mut response=Vec::new();client.read_to_end(&mut response).unwrap();assert!(response.ends_with(b"OK"));
+            let received=worker.join().unwrap();
+            let expected=if path.starts_with("/v1/images/") || path.starts_with("/v1/audio/") { format!("/internal_api{target_path}") } else { target_path };
+            assert_eq!(received.target,expected);assert_eq!(received.body,body);assert_eq!(http::header(&received.head,"x-test").as_deref(),Some("unchanged"));assert_eq!(http::header(&received.head,"content-type").as_deref(),Some("multipart/form-data; boundary=boundary"));
+        }
+    }
+}
+
+/// Compatibility links retained for removal step R1; new clients use system.files.get.
+pub(crate) const LEGACY_FILES: &[&str] = &[
+    "/v1/images/files/{name}", "/v1/audio/files/{name}", "/v1/model3d/files/{name}",
+    "/v1/video/files/{name}", "/v1/video/thumbs/{name}", "/v1/audio/voices/{name}",
+];
+
+pub(crate) fn mark_legacy_files(paths: &mut serde_json::Map<String, Value>) {
+    for path in LEGACY_FILES {
+        if let Some(op) = paths.get_mut(*path).and_then(|v| v.get_mut("get")) {
+            op["deprecated"] = json!(true);
+        }
+    }
+}
+
+#[cfg(test)]
+mod file_schema_tests {
+    #[test]
+    fn exactly_the_six_compatibility_file_links_are_deprecated() {
+        let mut paths = rpcgen::route_paths(&super::infos()).unwrap();
+        super::mark_legacy_files(&mut paths);
+        let marked: Vec<_> = paths.iter().filter(|(_, v)| v["get"]["deprecated"] == true).map(|(k, _)| k.as_str()).collect();
+        assert_eq!(marked.len(), 6);
+        assert!(super::LEGACY_FILES.iter().all(|p| marked.contains(p)));
+        assert!(paths["/v1/audio/speech"]["post"].get("deprecated").is_none());
+        assert!(paths.keys().all(|p| p.starts_with("/v1/")));
     }
 }

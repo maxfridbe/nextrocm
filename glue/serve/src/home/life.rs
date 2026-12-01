@@ -837,7 +837,7 @@ impl Home {
         let v = call_for(
             &self.target("video"),
             "POST",
-            "/rpc/llm.mode",
+            "/internal_api/studio/llm.mode",
             Some(&json!({})),
             4,
         )
@@ -854,7 +854,7 @@ impl Home {
             && call_for(
                 &self.target("video"),
                 "POST",
-                "/rpc/llm.mode",
+                "/internal_api/studio/llm.mode",
                 Some(&json!({})),
                 4,
             )
@@ -973,7 +973,7 @@ impl Home {
             .iter()
             .any(|m| registry::kind_of(m) == "video" && m["enabled"] != false)
         {
-            if let Ok(st) = call_for(&self.target("video"), "GET", "/engine/status", None, 4) {
+            if let Ok(st) = call_for(&self.target("video"), "GET", "/internal_api/engine/status", None, 4) {
                 for g in st["gpus"].as_array().into_iter().flatten() {
                     let mut row = json!({"kind": "video", "slot": g["gpu"], "gpu": g["gpu"], "model": g["denoiser"],
                                          "loading": false, "busy": !g["running"].is_null(), "up": g["engine"].as_str().is_some_and(|e| e != "unloaded")});
@@ -1046,8 +1046,8 @@ impl Home {
     /// The image or audio server on `port`: its model, whether it is loading, whether it is busy - when one answers
     fn server_at(&self, port: u16) -> Option<(String, bool, bool)> {
         let t = Target::Tcp(format!("127.0.0.1:{port}"));
-        let info = call_for(&t, "GET", "/api/info", None, 3).ok()?;
-        let p = call_for(&t, "GET", "/api/progress", None, 3).unwrap_or(json!({}));
+        let info = call_for(&t, "GET", "/internal_api/info", None, 3).ok()?;
+        let p = call_for(&t, "GET", "/internal_api/progress", None, 3).unwrap_or(json!({}));
         let st = (
             s(&info, "model"),
             info["loading"] == true,
@@ -1059,7 +1059,7 @@ impl Home {
 
     /// The video daemon's engines (their model ids) and the ones loaded on a GPU, when it runs
     fn video_daemon(&self) -> Option<VideoDaemon> {
-        let v = call_for(&self.target("video"), "GET", "/engine/status", None, 4).ok()?;
+        let v = call_for(&self.target("video"), "GET", "/internal_api/engine/status", None, 4).ok()?;
         let names = v["engines"]
             .as_array()?
             .iter()
@@ -1564,7 +1564,7 @@ impl Home {
         call_for(
             &self.target("video"),
             "POST",
-            "/rpc/status",
+            "/internal_api/studio/status",
             Some(&json!({})),
             4,
         )
@@ -1705,7 +1705,7 @@ impl Home {
                 call_for(
                     &self.target("video"),
                     "POST",
-                    "/rpc/llm.mode",
+                    "/internal_api/studio/llm.mode",
                     Some(&json!({"mode": id})),
                     600,
                 )
@@ -1792,7 +1792,7 @@ impl Home {
                     call_for(
                         &self.target("video"),
                         "POST",
-                        "/rpc/llm.mode",
+                        "/internal_api/studio/llm.mode",
                         Some(&json!({"mode": "none"})),
                         120,
                     )
@@ -2087,7 +2087,7 @@ impl Home {
         call_for(
             &self.target("video"),
             "POST",
-            "/rpc/status",
+            "/internal_api/studio/status",
             Some(&json!({})),
             4,
         )
@@ -2113,7 +2113,7 @@ impl Home {
         let v = call_for(
             &Target::Unix(self.chat_socket()),
             "GET",
-            "/server/requests",
+            "/internal_api/server/requests",
             None,
             3,
         )
@@ -2135,7 +2135,7 @@ impl Home {
             let k = call_for(
                 &Target::Tcp(format!("127.0.0.1:{}", self.o.ports.switch)),
                 "GET",
-                "/keep",
+                "/internal_api/keep",
                 None,
                 3,
             )
@@ -2160,7 +2160,7 @@ impl Home {
         let Ok(v) = call_for(
             &Target::Unix(self.chat_socket()),
             "GET",
-            "/server/requests",
+            "/internal_api/server/requests",
             None,
             3,
         ) else {
@@ -2176,12 +2176,12 @@ impl Home {
         (active, last)
     }
 
-    /// How long the chat server has been up (its /server/status), for a chat model loaded before this front door
+    /// How long the chat server has been up (its /internal_api/server/status), for a chat model loaded before this front door
     fn chat_uptime(&self) -> Option<f64> {
         call_for(
             &Target::Unix(self.chat_socket()),
             "GET",
-            "/server/status",
+            "/internal_api/server/status",
             None,
             3,
         )
@@ -2572,7 +2572,7 @@ impl Home {
 
     /// The video daemon as the enabled video models say: their engines on their cards, or stopped when none is
     /// enabled; restarted only when that changes (and not while a clip renders, unless `force`). A pin or hold on a
-    /// video model never restarts it: the keeper asks the daemon to keep its workers (`/engine/keep`) for as long as
+    /// video model never restarts it: the keeper asks the daemon to keep its workers (`/internal_api/engine/keep`) for as long as
     /// one lasts, and an unpin or the end of a hold simply stops the asking - the daemon's idle unload is back
     pub(crate) fn video_apply(&self, force: bool) -> Result<(), String> {
         let all = self.models();
@@ -2769,7 +2769,7 @@ impl Home {
                 match crate::http::call_status(
                     &me.target("video"),
                     "GET",
-                    &format!("/api/clip?label={q}"),
+                    &format!("/internal_api/clip?label={q}"),
                     None,
                     5,
                 ) {
@@ -2934,7 +2934,7 @@ impl Home {
             let _ = call_for(
                 &self.target("video"),
                 "POST",
-                "/engine/keep",
+                "/internal_api/engine/keep",
                 Some(&json!({"seconds": 60})),
                 3,
             );
@@ -3156,7 +3156,7 @@ impl Host for Sched<'_> {
         call_for(
             &self.0.target("video"),
             "POST",
-            "/engine/unload",
+            "/internal_api/engine/unload",
             Some(&json!({"gpu": gpu})),
             30,
         )

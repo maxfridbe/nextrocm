@@ -6,7 +6,7 @@ info:
 servers:
 - url: /
 paths:
-  /api/gpu:
+  /internal_api/gpu:
     get:
       operationId: gpu
       summary: 'The card: its name, memory, power and temperatures'
@@ -36,7 +36,7 @@ paths:
                 $ref: '#/components/schemas/Health'
         default:
           description: 'an error: the body''s `error` says what'
-  /v1/models:
+  /internal_api/v1/models:
     get:
       operationId: models
       summary: The model served, as OpenAI lists models
@@ -51,9 +51,7 @@ paths:
                 $ref: '#/components/schemas/ModelList'
         default:
           description: 'an error: the body''s `error` says what'
-      x-aliases:
-      - /models
-  /api/info:
+  /internal_api/info:
     get:
       operationId: info
       summary: 'The model and what it takes: its defaults, options, a speech engine''s voices, a recogniser''s languages'
@@ -68,7 +66,7 @@ paths:
                 $ref: '#/components/schemas/Info'
         default:
           description: 'an error: the body''s `error` says what'
-  /api/progress:
+  /internal_api/progress:
     get:
       operationId: progress
       summary: What the server is doing now (the page polls it)
@@ -83,7 +81,7 @@ paths:
                 $ref: '#/components/schemas/Progress'
         default:
           description: 'an error: the body''s `error` says what'
-  /api/history:
+  /internal_api/history:
     get:
       operationId: history
       summary: The songs and speech made here, newest first (their settings from the WAVs)
@@ -98,7 +96,7 @@ paths:
                 $ref: '#/components/schemas/History'
         default:
           description: 'an error: the body''s `error` says what'
-  /api/cancel:
+  /internal_api/cancel:
     post:
       operationId: cancel
       summary: 'Stops a request: the one named (running or waiting), else the one running (between frames or steps)'
@@ -119,7 +117,7 @@ paths:
                 $ref: '#/components/schemas/Cancelled'
         default:
           description: 'an error: the body''s `error` says what'
-  /v1/audio/files/{name}:
+  /internal_api/files/{name}:
     get:
       operationId: file
       summary: A song or speech an answer links, whole or the byte range asked for (the player seeks)
@@ -155,7 +153,7 @@ paths:
               schema:
                 type: string
                 format: binary
-  /api/voices:
+  /internal_api/voices:
     get:
       operationId: voices
       summary: The saved voices (none without an output directory)
@@ -170,7 +168,7 @@ paths:
                 $ref: '#/components/schemas/Voices'
         default:
           description: 'an error: the body''s `error` says what'
-  /v1/audio/voices/{name}:
+  /internal_api/voices/{name}:
     get:
       operationId: voiceSample
       summary: A saved voice's sample
@@ -192,7 +190,7 @@ paths:
                 format: binary
         default:
           description: 'an error: the body''s `error` says what'
-  /api/voices/add:
+  /internal_api/voices/add:
     post:
       operationId: voiceAdd
       summary: 'Saves a voice: a recording sent, or a file made here (its text, description and language with it)'
@@ -213,7 +211,7 @@ paths:
                 $ref: '#/components/schemas/SavedVoice'
         default:
           description: 'an error: the body''s `error` says what'
-  /api/voices/remove:
+  /internal_api/voices/remove:
     post:
       operationId: voiceRemove
       summary: Removes a saved voice
@@ -234,7 +232,7 @@ paths:
                 $ref: '#/components/schemas/VoiceRemoved'
         default:
           description: 'an error: the body''s `error` says what'
-  /v1/audio/transcriptions:
+  /internal_api/v1/audio/transcriptions:
     post:
       operationId: transcriptions
       summary: 'A recording written down (a recogniser: whisper): its text, language, timed stretches and words (JSON only, no multipart form)'
@@ -255,9 +253,7 @@ paths:
                 $ref: '#/components/schemas/Transcript'
         default:
           description: 'an error: the body''s `error` says what'
-      x-aliases:
-      - /audio/transcriptions
-  /v1/audio/speech:
+  /internal_api/v1/audio/speech:
     post:
       operationId: speech
       summary: 'A song or speech, as the model is (the reference server''s speech endpoint, and OpenAI''s): speech streamed (chunked, sent as each stretch of the text is spoken) in mp3 (the default), opus, aac, flac, wav or pcm (raw s16le, 24 kHz, mono); a song''s WAV, or another of those formats streamed; with response_format url JSON with its link'
@@ -302,8 +298,6 @@ paths:
                 format: binary
         default:
           description: 'an error: the body''s `error` says what'
-      x-aliases:
-      - /audio/speech
 components:
   schemas:
     AudioSpeechBody:
@@ -359,7 +353,7 @@ components:
           anyOf:
           - type: object
           - type: 'null'
-          description: 'the engine''s own options, {NAME: value} (/api/info lists them)'
+          description: 'the engine''s own options, {NAME: value} (/internal_api/info lists them)'
         seconds:
           anyOf:
           - type: number
@@ -502,7 +496,7 @@ components:
           - type: 'null'
           description: 'a built-in voice (qwen3-tts-custom: serena, vivian, uncle_fu, ryan, aiden, ono_anna, sohee, eric, dylan; audio.info lists them) or a saved one (audio.voices.list: spoken by a model that clones). Checked when submitted, the model loaded or not: an unknown name is a 400 at once (the message lists the voices). /v1/audio/speech also takes OpenAI''s names (alloy, ash, ballad, coral, echo, fable, nova, onyx, sage, shimmer, verse): built-in voices of qwen3-tts-custom (vivian, ryan, aiden, serena), or a model''s own voice'
       additionalProperties: true
-      description: 'What /v1/audio/speech takes: a song (a song model: input the lyrics, instructions the music) or speech (a speech model: input the text; voice, language, instructions, ref_audio, ref_text ...), as the model this server runs is'
+      description: 'What /internal_api/v1/audio/speech takes: a song (a song model: input the lyrics, instructions the music) or speech (a speech model: input the text; voice, language, instructions, ref_audio, ref_text ...), as the model this server runs is'
     AudioTask:
       type: string
       enum:

@@ -98,16 +98,19 @@ fn reply(s: &mut std::net::TcpStream, status: &str, body: &Value) {
     let _ = write!(s, "HTTP/1.1 {status}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{b}", b.len());
 }
 
-/// A kind's server: answers /api/info and /api/progress from model-PORT and busy-PORT files; with no model file it
+/// A kind's server: answers /internal_api/info and /internal_api/progress from model-PORT and busy-PORT files; with no model file it
 /// does not answer (nothing is loaded)
 fn serve_kind(l: TcpListener, dir: PathBuf, port: u16) {
     std::thread::spawn(move || {
         for mut s in l.incoming().flatten() {
             let head = read_head(&mut s);
+            if let Ok(mut log) = std::fs::OpenOptions::new().create(true).append(true).open(dir.join(format!("http-{port}"))) {
+                writeln!(log, "{}", head.lines().next().unwrap_or("")).unwrap();
+            }
             let Ok(model) = std::fs::read_to_string(dir.join(format!("model-{port}"))) else {
                 continue;
             };
-            if head.starts_with("GET /api/info") {
+            if head.starts_with("GET /internal_api/info") {
                 reply(
                     &mut s,
                     "200 OK",
@@ -124,13 +127,13 @@ fn serve_kind(l: TcpListener, dir: PathBuf, port: u16) {
     });
 }
 
-/// The video studio: /engine/status from the `engines` file (no file: the daemon is down), /rpc/status idle unless
+/// The video studio: /internal_api/engine/status from the `engines` file (no file: the daemon is down), /rpc/status idle unless
 /// a `renders` file is there
 fn serve_studio(l: TcpListener, dir: PathBuf) {
     std::thread::spawn(move || {
         for mut s in l.incoming().flatten() {
             let head = read_head(&mut s);
-            if head.contains("/engine/status") {
+            if head.contains("/internal_api/engine/status") {
                 match std::fs::read_to_string(dir.join("engines")) {
                     Ok(e) => {
                         let engines: Vec<Value> = e
@@ -151,7 +154,7 @@ fn serve_studio(l: TcpListener, dir: PathBuf) {
                         &json!({"error": "the daemon does not answer"}),
                     ),
                 }
-            } else if head.contains("/engine/keep") {
+            } else if head.contains("/internal_api/engine/keep") {
                 let mut f = std::fs::OpenOptions::new()
                     .create(true)
                     .append(true)
@@ -159,8 +162,8 @@ fn serve_studio(l: TcpListener, dir: PathBuf) {
                     .unwrap();
                 let _ = writeln!(f, "keep");
                 reply(&mut s, "200 OK", &json!({"keep_until": 0}));
-            } else if let Some(i) = head.find("/api/clip?label=") {
-                let label: String = head[i + 16..]
+            } else if let Some(i) = head.find("/internal_api/clip?label=") {
+                let label: String = head[i + "/internal_api/clip?label=".len()..]
                     .chars()
                     .take_while(|c| c.is_ascii_alphanumeric() || "-_.".contains(*c))
                     .collect();
@@ -177,7 +180,7 @@ fn serve_studio(l: TcpListener, dir: PathBuf) {
                         &json!({"error": "no queued clip with that label"}),
                     );
                 }
-            } else if head.contains("/rpc/status") {
+            } else if head.contains("/internal_api/studio/status") {
                 reply(
                     &mut s,
                     "200 OK",
@@ -1479,12 +1482,12 @@ fn passive_page_polls_do_not_load_or_reload_idle_models() {
         worker.join().unwrap();
         response
     };
-    for path in ["api/info", "api/progress", "api/gpu"] {
+    for path in ["internal_api/info", "internal_api/progress", "internal_api/gpu"] {
         assert!(request("GET", &format!("/open/a/{path}?poll=1")).starts_with("HTTP/1.1 503"));
     }
     assert_eq!(w.count("audio start a"), 0);
     assert!(request("GET", "/open/a/").starts_with("HTTP/1.1 200"));
-    for path in ["api/info", "api/progress", "api/gpu"] {
+    for path in ["internal_api/info", "internal_api/progress", "internal_api/gpu"] {
         assert!(request("GET", &format!("/open/a/{path}")).starts_with("HTTP/1.1 200"));
         assert!(request("GET", &format!("/open/b/{path}")).starts_with("HTTP/1.1 503"));
     }
@@ -1492,11 +1495,15 @@ fn passive_page_polls_do_not_load_or_reload_idle_models() {
     // Simulate the child exiting after its idle timer, leaving stale cached answers.
     std::fs::remove_file(w.dir.join(format!("model-{}", w.audio))).unwrap();
     for _ in 0..3 {
-        assert!(request("GET", "/open/a/api/progress").starts_with("HTTP/1.1 503"));
+        assert!(request("GET", "/open/a/internal_api/progress").starts_with("HTTP/1.1 503"));
     }
     assert_eq!(w.count("audio start a"), 1);
-    assert!(request("POST", "/open/a/v1/audio/speech").starts_with("HTTP/1.1 200"));
+    assert!(request("POST", "/open/a/internal_api/v1/audio/speech").starts_with("HTTP/1.1 200"));
     assert_eq!(w.count("audio start a"), 2);
+    let upstream = std::fs::read_to_string(w.dir.join(format!("http-{}", w.audio))).unwrap();
+    assert!(upstream.lines().any(|l| l == "POST /internal_api/v1/audio/speech HTTP/1.1"));
+    assert!(upstream.lines().any(|l| l == "GET /internal_api/progress HTTP/1.1"));
+    assert!(!upstream.contains("/open/") && !upstream.contains("/internal_api/internal_api/"));
 }
 
 /// One request over https to the front door: TLS trusting only `pem` (so `localhost` is checked against its SANs),
@@ -1626,4 +1633,65 @@ fn unknown_chat_request_telemetry_refuses_idle_unload_without_mutation(){
  let w=world("unknown-chat-busy",vec![model("chat","llm",2.)]);std::fs::write(w.dir.join("llm-model"),"chat").unwrap();
  w.mem.settings.lock().unwrap().insert("NS_SOCKET_DIR".into(),w.dir.join("absent-socket").to_string_lossy().into());
  let e=w.home.unload_when_idle("chat",None).unwrap_err();assert_eq!(e.0,409);assert_eq!(w.count("llm stop"),0);assert!(e.1.starts_with("busy:"));
+}
+
+/// Exercise the real front-door dispatcher, with no worker required for saved files.
+fn file_request(w: &World, method: &str, path: &str, body: &Value, extra: &str) -> (String, Vec<u8>) {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let mut client = std::net::TcpStream::connect(listener.local_addr().unwrap()).unwrap();
+    client.set_read_timeout(Some(Duration::from_secs(10))).unwrap();
+    let home = w.home.clone();
+    let worker = std::thread::spawn(move || home.handle(crate::http::Conn::Tcp(listener.accept().unwrap().0)));
+    let bytes = serde_json::to_vec(body).unwrap();
+    write!(client, "{method} {path} HTTP/1.1\r\nHost: localhost\r\nAuthorization: Bearer {}\r\nContent-Type: application/json\r\nContent-Length: {}\r\n{extra}Connection: close\r\n\r\n", w.home.token, bytes.len()).unwrap();
+    client.write_all(&bytes).unwrap();
+    let mut raw = Vec::new(); client.read_to_end(&mut raw).unwrap(); worker.join().unwrap();
+    let end = raw.windows(4).position(|x| x == b"\r\n\r\n").unwrap() + 4;
+    (String::from_utf8(raw[..end].to_vec()).unwrap(), raw[end..].to_vec())
+}
+
+#[test]
+fn saved_result_downloads_and_chunks_need_no_loaded_worker() {
+    let w = world("saved-files", vec![model("a", "audio", 1.0), model("i", "image", 1.0)]);
+    let out = w.dir.join("saved"); std::fs::create_dir_all(&out).unwrap();
+    for key in ["NS_AUDIO_OUT", "NS_IMAGE_OUT"] { w.mem.settings.lock().unwrap().insert(key.into(), out.to_string_lossy().into_owned()); }
+    std::fs::write(out.join("speech.wav"), b"0123456789").unwrap();
+    std::fs::write(out.join("picture.png"), b"PNG-data").unwrap();
+    std::fs::write(out.join("private.json"), b"not published").unwrap();
+    let (head, body) = file_request(&w, "GET", "/v1/audio/files/speech.wav", &Value::Null, "Range: bytes=2-5\r\n");
+    assert!(head.starts_with("HTTP/1.1 206"), "{head}"); assert_eq!(body, b"2345"); assert!(head.contains("bytes 2-5/10"));
+    let (head, body) = file_request(&w, "GET", "/v1/images/files/picture.png", &Value::Null, "");
+    assert!(head.starts_with("HTTP/1.1 200"), "{head}"); assert_eq!(body, b"PNG-data");
+    assert!(file_request(&w,"GET","/v1/images/files/private.json",&Value::Null,"").0.starts_with("HTTP/1.1 404"));
+    let rpc = |v: Value| -> Value { serde_json::from_slice(&file_request(&w,"POST","/rpc/system.files.get",&v,"").1).unwrap() };
+    let first = rpc(json!({"kind":"audio","name":"speech.wav","length":4}));
+    assert_eq!(first["ok"],true,"{first}"); assert_eq!(first["result"]["data_base64"],crate::http::base64(b"0123")); assert_eq!(first["result"]["size"],10); assert_eq!(first["result"]["done"],false); assert_eq!(first["result"]["sha256"],crate::files::stat(&out.join("speech.wav")).unwrap()["sha256"]);
+    let last = rpc(json!({"kind":"audio","name":"speech.wav","offset":4,"length":6}));
+    assert_eq!(last["result"]["data_base64"],crate::http::base64(b"456789")); assert!(last["result"]["sha256"].is_null()); assert_eq!(last["result"]["done"],true);
+    for body in [json!({"kind":"audio","name":"../speech.wav"}),json!({"kind":"audio","name":"speech.wav","offset":11}),json!({"kind":"audio","name":"speech.wav","length":16777217}),json!({"kind":"audio","name":"speech.wav","offset":-1})] { let v=rpc(body);assert_eq!(v["ok"],false,"{v}"); }
+    assert_eq!(w.count("audio start"),0); assert_eq!(w.count("image start"),0);
+}
+
+#[test]
+fn file_chunks_bound_large_reads_and_accept_empty_end() {
+    let w = world("file-chunk-limits", vec![]); let p = w.dir.join("large.bin");
+    std::fs::File::create(&p).unwrap().set_len(crate::files::CHUNK+7).unwrap();
+    let first=crate::files::chunk(&p,"model3d","large.bin","application/octet-stream",0,crate::files::CHUNK).unwrap();
+    assert_eq!(first["length"],crate::files::CHUNK); assert_eq!(first["done"],false);
+    let tail=crate::files::chunk(&p,"model3d","large.bin","application/octet-stream",crate::files::CHUNK,crate::files::CHUNK).unwrap(); assert_eq!(tail["length"],7);assert_eq!(tail["done"],true);
+    let end=crate::files::chunk(&p,"model3d","large.bin","application/octet-stream",crate::files::CHUNK+7,1).unwrap();assert_eq!(end["length"],0);assert_eq!(end["done"],true);
+    assert_eq!(crate::files::chunk(&p,"model3d","large.bin","application/octet-stream",u64::MAX,1).unwrap_err().0,400);
+}
+
+#[test]
+fn saved_voice_chunks_and_stat_are_read_only() {
+    let w = world("voice-file-chunks", vec![]);
+    let out = w.dir.join("audio"); let dir = out.join("voices/example"); std::fs::create_dir_all(&dir).unwrap();
+    w.mem.settings.lock().unwrap().insert("NS_AUDIO_OUT".into(),out.to_string_lossy().into_owned());
+    std::fs::write(dir.join("sample.wav"),b"voice-sample").unwrap();
+    let rpc = |method: &str, value: Value| -> Value { serde_json::from_slice(&file_request(&w,"POST",&format!("/rpc/{method}"),&value,"").1).unwrap() };
+    let body=json!({"kind":"voice","name":"example.wav"});
+    let got=rpc("system.files.get",body.clone());assert_eq!(got["ok"],true,"{got}");assert_eq!(got["result"]["data_base64"],crate::http::base64(b"voice-sample"));
+    let stat=rpc("system.files.stat",body.clone());assert_eq!(stat["ok"],true,"{stat}");assert_eq!(stat["result"]["sha256"],got["result"]["sha256"]);
+    let refused=rpc("system.files.delete",body);assert_eq!(refused["ok"],false);assert_eq!(refused["error"]["status"],400);assert_eq!(std::fs::read(dir.join("sample.wav")).unwrap(),b"voice-sample");
 }

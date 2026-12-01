@@ -84,7 +84,16 @@ impl Catalog {
         let mut models = Vec::with_capacity(cards.len());
         let mut named = Vec::new();
         for (p, mut v) in cards {
-            if let Some(fs) = v.get_mut("files").and_then(Value::as_object_mut) {
+            if let Some(optional) = v.get("optional_files") {
+                let roles = optional.as_object().ok_or_else(|| format!("{}: optional_files must be a role map", p.display()))?;
+                if roles.keys().any(|role| v["files"].get(role).is_some()) {
+                    return Err(format!("{}: a file role cannot be both required and optional", p.display()));
+                }
+            }
+            // `files` (pulled with the model) and `optional_files` (pulled with --optional, or registered when already
+            // there: parts a request may choose, too many to download by default - H3's stand-in text encoders)
+            for block in ["files", "optional_files"] {
+            if let Some(fs) = v.get_mut(block).and_then(Value::as_object_mut) {
                 for (role, f) in fs.iter_mut() {
                     if let Some(def) = f.as_object() {
                         let key = def.get("key").and_then(Value::as_str).ok_or_else(|| format!("{}: files.{role} has no key", p.display()))?.to_string();
@@ -98,15 +107,25 @@ impl Catalog {
                     } else if let Some(key) = f.as_str() {
                         named.push((p.clone(), role.clone(), key.to_string()));
                     } else {
-                        return Err(format!("{}: files.{role}: a file (key, url, size, sha256, path) or another card's file key", p.display()));
+                        return Err(format!("{}: {block}.{role}: a file (key, url, size, sha256, path) or another card's file key", p.display()));
                     }
                 }
+            }
             }
             models.push(v);
         }
         for (p, role, key) in named {
             if !files.contains_key(&key) {
                 return Err(format!("{}: files.{role} names {key}, which no card defines", p.display()));
+            }
+        }
+        for model in &models {
+            for (role, key) in model["optional_files"].as_object().into_iter().flatten() {
+                let file = &files[key.as_str().ok_or("optional file key must be a string")?];
+                let path = file["path"].as_str().ok_or_else(|| format!("{}: optional_files.{role} requires a path", s(model,"id")))?;
+                if path.is_empty() || Path::new(path).is_absolute() || Path::new(path).components().any(|c| matches!(c, std::path::Component::ParentDir)) || file["size"].as_u64().is_none() {
+                    return Err(format!("{}: optional_files.{role} requires a relative contained path and byte size", s(model,"id")));
+                }
             }
         }
         // the inline annotations of each architecture (annotations.yml), on every card of it that has none of its own
@@ -205,8 +224,19 @@ impl Catalog {
     }
 
     /// A model's files: (role, key, the file's entry)
-    fn files_of<'a>(&'a self, m: &'a Value) -> Vec<(&'a str, &'a str, &'a Value)> {
+    pub(crate) fn files_of<'a>(&'a self, m: &'a Value) -> Vec<(&'a str, &'a str, &'a Value)> {
         m["files"].as_object().map_or_else(Vec::new, |o| {
+            o.iter().filter_map(|(role, key)| {
+                let k = key.as_str()?;
+                Some((role.as_str(), k, self.files.get(k)?))
+            }).collect()
+        })
+    }
+
+    /// A model's optional files (its `optional_files`: pulled with `--optional`, else registered only when already
+    /// there): (role, key, the file's entry)
+    pub(crate) fn optional_of<'a>(&'a self, m: &'a Value) -> Vec<(&'a str, &'a str, &'a Value)> {
+        m["optional_files"].as_object().map_or_else(Vec::new, |o| {
             o.iter().filter_map(|(role, key)| {
                 let k = key.as_str()?;
                 Some((role.as_str(), k, self.files.get(k)?))
@@ -273,7 +303,7 @@ pub fn search(cfg: &Config, installed: &[Value], text: Option<&str>, kind: Optio
 
 /// The file a path names, through a symbolic link (one to another filesystem, from `pull`): a container sees the
 /// directories it is given, not where a link inside them points
-fn real(p: &Path) -> PathBuf {
+pub(crate) fn real(p: &Path) -> PathBuf {
     if std::fs::symlink_metadata(p).is_ok_and(|m| m.file_type().is_symlink()) {
         return p.canonicalize().unwrap_or_else(|_| p.to_path_buf());
     }
@@ -489,8 +519,10 @@ fn fetch_tensors(url: &str, prefix: &str, out: &Path) -> Result<(), String> {
     Ok(())
 }
 
+pub const CARD_KEYS: &[&str] = &["ctx", "tools", "tasks", "base", "defaults", "speech", "voices", "languages", "does", "silo", "vram_gib", "headroom_gib", "streams", "split", "concurrency", "coexistence"];
+
 /// The registry entry a pulled model gets. `local`: the made-locally parts found (role -> path)
-fn entry(m: &Value, paths: &BTreeMap<String, PathBuf>, local: &BTreeMap<String, String>) -> Value {
+pub(crate) fn entry(m: &Value, paths: &BTreeMap<String, PathBuf>, local: &BTreeMap<String, String>) -> Value {
     let sub = |v: &str| -> Option<String> {
         let mut out = v.to_string();
         while let Some(a) = out.find('{') {
@@ -531,7 +563,7 @@ fn entry(m: &Value, paths: &BTreeMap<String, PathBuf>, local: &BTreeMap<String, 
         "files": files, "gpus": m.get("gpus").cloned().unwrap_or(json!("0")), "env": env, "enabled": true,
         "catalog": m["id"],
     });
-    for k in ["ctx", "tools", "tasks", "base", "defaults", "speech", "annotations", "annotations_note", "controls", "does", "silo", "vram_gib", "headroom_gib", "streams", "split", "concurrency", "coexistence"].iter().chain(LICENSE_KEYS) {
+    for k in CARD_KEYS.iter().chain(["annotations", "annotations_note", "controls"].iter()).chain(LICENSE_KEYS) {
         if let Some(v) = m.get(k) {
             e[k] = v.clone();
         }
@@ -547,6 +579,14 @@ fn find_local(cfg: &Config, installed: &[Value], m: &Value, role: &str) -> Optio
         return Some(v);
     }
     installed.iter().filter_map(|x| x["env"][&setting].as_str()).find(|p| Path::new(p).exists()).map(str::to_string)
+}
+
+/// Existing optional assets are discovered by file type and declared size, not a content hash.
+/// `pull --verify` retains the existing fetch-time SHA check.
+pub(crate) fn optional_present(path: &Path, file: &Value) -> bool {
+    file["size"].as_u64().is_some_and(|size| {
+        std::fs::metadata(path).is_ok_and(|md| md.is_file() && md.len() == size)
+    })
 }
 
 /// `nextrocm models pull <id>... [--dir DIR] [--from DIR]... [--verify]`: each model's missing files downloaded (or
@@ -578,6 +618,20 @@ pub fn pull(cfg: &Config, installed: &[Value], ids: &[String], raw: &[String]) -
         for (role, key, f) in cat.files_of(m) {
             paths.insert(role.to_string(), fetch(&cat, &root, key, f, &from, verify)?);
         }
+        // its optional files: all of them with --optional, else the ones already in place
+        let all_optional = raw.iter().any(|a| a == "--optional");
+        let mut skipped = 0u64;
+        for (role, key, f) in cat.optional_of(m) {
+            let there = optional_present(&root.join(s(f, "path")), f);
+            if all_optional || there {
+                paths.insert(role.to_string(), fetch(&cat, &root, key, f, &from, verify)?);
+            } else {
+                skipped += f["size"].as_u64().unwrap_or(0);
+            }
+        }
+        if skipped > 0 {
+            println!("  optional files not pulled: {:.1} GiB (--optional pulls them)", gib(skipped));
+        }
         let mut local = BTreeMap::new();
         for (role, about) in m["local"].as_object().into_iter().flatten() {
             match find_local(cfg, installed, m, role) {
@@ -588,7 +642,7 @@ pub fn pull(cfg: &Config, installed: &[Value], ids: &[String], raw: &[String]) -
                 None => println!("  {role}: not found - {}", about.as_str().unwrap_or("")),
             }
         }
-        out.push(entry(m, &paths, &local));
+        out.push(crate::refresh::stamped(entry(m, &paths, &local), &crate::refresh::cards_tag(cfg)));
     }
     Ok(out)
 }
@@ -596,6 +650,26 @@ pub fn pull(cfg: &Config, installed: &[Value], ids: &[String], raw: &[String]) -
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn optional_roles_resolve_without_increasing_default_download_size() {
+        let d = std::env::temp_dir().join(format!("nextrocm-optional-catalog-{}",std::process::id()));
+        std::fs::create_dir_all(d.join("audio")).unwrap();
+        let card = "id: example\nkind: audio\narch: fixture\ntitle: Example\nfiles:\n  model: {key: main, size: 2, path: main.bin}\noptional_files:\n  donor: {key: extra, size: 3, path: extra.bin}\n  alias: extra\n";
+        std::fs::write(d.join("audio/example.yml"),card).unwrap();
+        let cat=Catalog::from_dir(&d).unwrap(); let model=cat.model("example").unwrap();
+        assert_eq!(cat.bytes(model),2); assert_eq!(cat.optional_of(model).len(),2);
+        assert_eq!(cat.optional_of(model)[0].1,"extra");
+        let path=d.join("extra.bin"); let f=&cat.files["extra"];
+        assert!(!optional_present(&path,f)); std::fs::write(&path,b"abc").unwrap(); assert!(optional_present(&path,f));
+        std::fs::write(&path,b"abcd").unwrap(); assert!(!optional_present(&path,f));
+        assert!(!optional_present(&d,&json!({"size":std::fs::metadata(&d).unwrap().len()})));
+        std::fs::write(d.join("audio/example.yml"),card.replace("  donor:","  model:")).unwrap();
+        assert!(Catalog::from_dir(&d).is_err());
+        std::fs::write(d.join("audio/example.yml"),card.replace("  alias: extra","  alias: missing")).unwrap();
+        assert!(Catalog::from_dir(&d).is_err());
+        std::fs::remove_dir_all(d).unwrap();
+    }
 
     fn repo_cards() -> Catalog {
         Catalog::from_dir(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../../model-cards")).unwrap()

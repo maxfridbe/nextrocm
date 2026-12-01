@@ -488,7 +488,7 @@ export interface AudioVoicesRemoveReq {
 export type ChainMode = "video" | "png" | "latent" | "none";
 
 /** A file's kind (where it lives): image | audio | video | model3d */
-export type FileKind = "image" | "audio" | "video" | "model3d";
+export type FileKind = "image" | "audio" | "video" | "model3d" | "voice";
 
 /** H3's pace: standard (the options as named) | pika-flex (the model's six-step mode in one word) */
 export type H3Speed = "standard" | "pika-flex";
@@ -1577,6 +1577,26 @@ export interface SystemFilesDeleteReq {
   [key: string]: unknown;
 }
 
+/** What system.files.get takes. */
+export interface SystemFilesGetReq {
+  kind: FileKind;
+  /** the file's name (the last part of the URL an answer gave; what system.files.stat takes) */
+  name: string;
+  /**
+   * the first byte sent (default 0)
+   * @minimum 0
+   */
+  offset?: number | null;
+  /**
+   * at most this many bytes: one chunk (default and largest 16 MiB, files::CHUNK); a larger file is read by asking again from offset + length until done
+   * @minimum 1
+   * @maximum 16777216
+   */
+  length?: number | null;
+  /** other keys */
+  [key: string]: unknown;
+}
+
 /** What system.files.stat takes. */
 export interface SystemFilesStatReq {
   kind: FileKind;
@@ -2246,6 +2266,12 @@ export interface Methods {
    */
   "system.version": { req: SystemVersionReq; resp: any };
   /**
+   * Read a file as a bounded base64 chunk. Offset zero includes its SHA-256; repeat from offset + length until done.
+   * @tags system
+   * @example {"kind":"audio","name":"speech.wav"}
+   */
+  "system.files.get": { req: SystemFilesGetReq; resp: any };
+  /**
    * A file an answer linked: its bytes and SHA-256 (to check a download), mtime, URL
    * @tags system
    * @example {"kind":"video","name":"h3_20261011_220723.mp4"}
@@ -2877,6 +2903,12 @@ export function client(post: Post, raw?: PostRaw) {
      * @tags system
      */
     "system.version": (req: SystemVersionReq = {}): Promise<any> => post("system.version", req),
+    /**
+     * Read a file as a bounded base64 chunk. Offset zero includes its SHA-256; repeat from offset + length until done.
+     * @tags system
+     * @example {"kind":"audio","name":"speech.wav"}
+     */
+    "system.files.get": (req: SystemFilesGetReq): Promise<any> => post("system.files.get", req),
     /**
      * A file an answer linked: its bytes and SHA-256 (to check a download), mtime, URL
      * @tags system

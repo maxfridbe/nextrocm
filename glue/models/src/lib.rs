@@ -4,5 +4,6 @@
 pub mod catalog;
 pub mod config;
 pub mod registry;
+pub mod refresh;
 
 pub use config::Config;

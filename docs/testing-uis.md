@@ -19,6 +19,26 @@ The output directory must not exist. The check verifies the selected voice, subm
 
 The revised encoder's v3 UI runs passed for a short saved reference and a long saved reference: both produced 4.96 seconds of mono 48 kHz PCM16 audio, with generation times of 47.70 and 83.92 seconds respectively on the tested RX 550. These are individual fixed-prompt measurements, not general throughput. The earlier long-reference run failed memory admission; it remains retained as a failure, and no admission guard was relaxed. A third saved-voice run also passed, producing 3.36 seconds of audio in 35.57 seconds. All three checks exercised generation, saved history and WAV download. Independent ASR recovered the short-reference and third-run words, ignoring case; the long-reference output was transcribed with “I’m” and “W-L-P-R” instead of the requested “I am” and “WOPR”. This is not an exact-transcript pass for all three or a voice-similarity assessment. The final service receipts show all 16 saved voices ready, test workers unloaded and the service active/enabled. Sampled summed process DRM allocations peaked at 3,669,254,144 bytes; this is a sampled bound, not a continuous or allocator measurement. Independent comparisons found all 476,160 PCM bytes identical to the retained pre-change native baseline for each of the short- and long-reference runs. The third run passed WAV structure, duration and non-silence checks; no baseline PCM-parity claim is made for it.
 
+## Canonical route migration
+
+The pages now call worker controls through `internal_api/` relative to their page. For example, a standalone audio page uses `/internal_api/info` and `/internal_api/v1/audio/transcriptions`; through the front door these become `/open/MODEL_ID/internal_api/...`. Public front-door OpenAI routes such as `/v1/audio/transcriptions` and `/v1/images/generations`, and public `/rpc/...` methods, retain their documented paths. See the [API standard](api-standard.md) for the complete boundary.
+
+Update the front door, workers and embedded pages together. Regenerate the typed clients from the backend declarations, build all four pages, then rebuild the executable:
+
+```sh
+cargo run -p nextrocm -- gen-api
+bash wfe/build.sh
+cargo build --release -p nextrocm
+node --experimental-default-type=module wfe/test/internal-links.mjs
+node --experimental-default-type=module wfe/test/home-controls.mjs
+node --experimental-default-type=module wfe/test/image-transforms.mjs
+node --experimental-default-type=module wfe/test/audio-transcription.mjs
+```
+
+Reload open browser pages after restarting the updated services; an old page still calls the removed worker `/api/...` and `/v1/...` aliases. For development with pages served from disk, retain the `NS_WFE_FROM_DISK=1` setting described below. The UI remaps saved-result links to `internal_api/files/` and saved-voice previews to `internal_api/voices/`, including links returned with an `/open/<id>/` prefix. Inline results keep their data URLs.
+
+The existing image and transcription live harness commands below work with either a standalone worker base URL or `http://127.0.0.1:8000/open/MODEL_ID/`. They assert the canonical worker request path while exercising the same upload, result and download actions. Run them only against the intended loaded model with a new output directory. No new model download is required when reusing the retained fixtures and installed models. The hardware results elsewhere on this page record their original validation runs; they do not constitute a live retest of this route migration.
+
 ## Build and open
 
 From the repository root, build the frontends **before** rebuilding the CLI so the executable embeds the new pages:

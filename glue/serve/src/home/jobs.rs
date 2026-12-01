@@ -614,7 +614,7 @@ impl Home {
                 let v = call_for(
                     &Target::Tcp(format!("127.0.0.1:{p}")),
                     "GET",
-                    "/api/progress",
+                    "/internal_api/progress",
                     None,
                     2,
                 )
@@ -1018,7 +1018,7 @@ impl Home {
                 if call_for(
                     &Target::Tcp(format!("127.0.0.1:{p}")),
                     "POST",
-                    "/api/cancel",
+                    "/internal_api/cancel",
                     Some(&json!({})),
                     10,
                 )
@@ -1070,7 +1070,7 @@ impl Home {
                 if call_for(
                     &Target::Tcp(format!("127.0.0.1:{p}")),
                     "POST",
-                    "/api/cancel",
+                    "/internal_api/cancel",
                     Some(&json!({"id": id})),
                     10,
                 )
@@ -1095,7 +1095,7 @@ impl Home {
                 let Ok(v) = call_for(
                     &Target::Tcp(format!("127.0.0.1:{p}")),
                     "GET",
-                    "/api/progress",
+                    "/internal_api/progress",
                     None,
                     2,
                 ) else {
@@ -1114,7 +1114,7 @@ impl Home {
         let st = call_for(
             &self.target("video"),
             "POST",
-            "/rpc/status",
+            "/internal_api/studio/status",
             Some(&json!({})),
             4,
         )

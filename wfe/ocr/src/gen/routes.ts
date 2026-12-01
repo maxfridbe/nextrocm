@@ -641,10 +641,10 @@ export function routes(base = "", fetcher: typeof fetch = (u, i) => fetch(u, i))
   return {
     /**
      * The card: its name, memory, power and temperatures
-     * @route GET /api/gpu
+     * @route GET /internal_api/gpu
      * @tags page
      */
-    gpu: (): Promise<Gpu> => r.json("GET", r.url("/api/gpu", {}, true), undefined, undefined, false),
+    gpu: (): Promise<Gpu> => r.json("GET", r.url("/internal_api/gpu", {}, true), undefined, undefined, false),
     /**
      * Whether the server answers: ok, or loading (HTTP 503) while its engine loads
      * @route GET /health
@@ -653,86 +653,83 @@ export function routes(base = "", fetcher: typeof fetch = (u, i) => fetch(u, i))
     health: (): Promise<Health> => r.json("GET", r.url("/health", {}, true), undefined, undefined, false),
     /**
      * The model served, as OpenAI lists models
-     * @route GET /v1/models
-     * @alias /models
+     * @route GET /internal_api/v1/models
      * @tags openai
      */
-    models: (): Promise<ModelList> => r.json("GET", r.url("/v1/models", {}, true), undefined, undefined, false),
+    models: (): Promise<ModelList> => r.json("GET", r.url("/internal_api/v1/models", {}, true), undefined, undefined, false),
     /**
      * The model and what it takes: its defaults, samplers, LoRAs, options; an OCR model's instructions, an upscaler's variants
-     * @route GET /api/info
+     * @route GET /internal_api/info
      * @tags page
      */
-    info: (): Promise<Info> => r.json("GET", r.url("/api/info", {}, true), undefined, undefined, false),
+    info: (): Promise<Info> => r.json("GET", r.url("/internal_api/info", {}, true), undefined, undefined, false),
     /**
      * What the server is doing now (the page polls it)
-     * @route GET /api/progress
+     * @route GET /internal_api/progress
      * @tags page
      */
-    progress: (): Promise<Progress> => r.json("GET", r.url("/api/progress", {}, true), undefined, undefined, false),
+    progress: (): Promise<Progress> => r.json("GET", r.url("/internal_api/progress", {}, true), undefined, undefined, false),
     /**
      * What the server made, newest first
-     * @route GET /api/history
+     * @route GET /internal_api/history
      * @tags page
      */
-    history: (): Promise<History> => r.json("GET", r.url("/api/history", {}, true), undefined, undefined, false),
+    history: (): Promise<History> => r.json("GET", r.url("/internal_api/history", {}, true), undefined, undefined, false),
     /**
      * Stops a request: the one named (running or waiting), else the one running
-     * @route POST /api/cancel
+     * @route POST /internal_api/cancel
      * @tags page
      */
-    cancel: (req: CancelReq = {}): Promise<Cancelled> => r.json("POST", r.url("/api/cancel", req, false), JSON.stringify(req), "application/json", false),
+    cancel: (req: CancelReq = {}): Promise<Cancelled> => r.json("POST", r.url("/internal_api/cancel", req, false), JSON.stringify(req), "application/json", false),
     /**
      * A picture (or an upscaled clip) an answer links
-     * @route GET /v1/images/files/{name}
+     * @route GET /internal_api/files/{name}
      * @tags files
      * @produces image/png, video/mp4
      */
-    file: (req: FileName): string => r.url("/v1/images/files/{name}", req, true),
+    file: (req: FileName): string => r.url("/internal_api/files/{name}", req, true),
     /**
      * Pictures from a prompt (OpenAI's images API, and ours: steps, seed, sampler, schedule, cfg, negative_prompt, loras); an init picture (image) makes it an img2img
-     * @route POST /v1/images/generations
-     * @alias /images/generations
+     * @route POST /internal_api/v1/images/generations
      * @tags openai
      */
-    generations: (req: ImageGenerateBody): Promise<Pictures> => r.json("POST", r.url("/v1/images/generations", req, false), JSON.stringify(req), "application/json", false),
+    generations: (req: ImageGenerateBody): Promise<Pictures> => r.json("POST", r.url("/internal_api/v1/images/generations", req, false), JSON.stringify(req), "application/json", false),
     /**
      * An edit: pictures (up to 8) and the instructions, as OpenAI's multipart form (image, image[] files) or JSON with images (base64 / data URLs)
-     * @route POST /v1/images/edits
-     * @alias /images/edits
+     * @route POST /internal_api/v1/images/edits
      * @tags openai
      * @body json, multipart
      */
-    edits: (body: ImageEditBody | FormData): Promise<Pictures> => r.either("POST", r.url("/v1/images/edits", {}, true), body, false),
+    edits: (body: ImageEditBody | FormData): Promise<Pictures> => r.either("POST", r.url("/internal_api/v1/images/edits", {}, true), body, false),
     /**
      * A picture written as SVG by a vectorizer (StarVector)
-     * @route POST /v1/images/vectorize
+     * @route POST /internal_api/images/vectorize
      * @tags openai
      */
-    vectorize: (req: ImageVectorizeBody): Promise<Vectorized> => r.json("POST", r.url("/v1/images/vectorize", req, false), JSON.stringify(req), "application/json", false),
+    vectorize: (req: ImageVectorizeBody): Promise<Vectorized> => r.json("POST", r.url("/internal_api/images/vectorize", req, false), JSON.stringify(req), "application/json", false),
     /**
      * A picture upscaled (Real-ESRGAN, waifu2x): a link, or the PNG as base64
-     * @route POST /v1/images/upscale
+     * @route POST /internal_api/images/upscale
      * @tags openai
      */
-    upscale: (req: ImageUpscaleBody): Promise<Upscaled> => r.json("POST", r.url("/v1/images/upscale", req, false), JSON.stringify(req), "application/json", false),
+    upscale: (req: ImageUpscaleBody): Promise<Upscaled> => r.json("POST", r.url("/internal_api/images/upscale", req, false), JSON.stringify(req), "application/json", false),
     /**
      * A picture's background removed (BiRefNet, IS-Net): the RGBA PNG and with mask the mask, linked or as base64
-     * @route POST /v1/images/remove-background
+     * @route POST /internal_api/images/remove-background
      * @tags openai
      */
-    removeBackground: (req: ImageRemoveBackgroundBody): Promise<CutOut> => r.json("POST", r.url("/v1/images/remove-background", req, false), JSON.stringify(req), "application/json", false),
+    removeBackground: (req: ImageRemoveBackgroundBody): Promise<CutOut> => r.json("POST", r.url("/internal_api/images/remove-background", req, false), JSON.stringify(req), "application/json", false),
     /**
      * A clip upscaled frame by frame (ffmpeg decodes and encodes, the audio copied): the MP4 linked, or as base64
-     * @route POST /v1/videos/upscale
+     * @route POST /internal_api/videos/upscale
      * @tags openai
      */
-    upscaleVideo: (req: VideoUpscaleBody = {}): Promise<Upscaled> => r.json("POST", r.url("/v1/videos/upscale", req, false), JSON.stringify(req), "application/json", false),
+    upscaleVideo: (req: VideoUpscaleBody = {}): Promise<Upscaled> => r.json("POST", r.url("/internal_api/videos/upscale", req, false), JSON.stringify(req), "application/json", false),
     /**
      * Pages read (an OCR model): pictures or PDFs, the text as the model writes it
-     * @route POST /v1/ocr
+     * @route POST /internal_api/ocr
      * @tags openai
      */
-    ocr: (req: ImageOcrReq): Promise<Reading> => r.json("POST", r.url("/v1/ocr", req, false), JSON.stringify(req), "application/json", false),
+    ocr: (req: ImageOcrReq): Promise<Reading> => r.json("POST", r.url("/internal_api/ocr", req, false), JSON.stringify(req), "application/json", false),
   };
 }

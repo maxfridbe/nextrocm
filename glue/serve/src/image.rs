@@ -2,30 +2,30 @@
 //! page that drives it with every option the engine has.
 //!
 //! ```text
-//!   POST /v1/images/generations   OpenAI's body - prompt, n, size, response_format (b64_json | url), background
+//!   POST /internal_api/v1/images/generations   OpenAI's body - prompt, n, size, response_format (b64_json | url), background
 //!                                 (transparent: RGBA) - and ours: steps, seed, sampler, schedule, shift, cfg,
 //!                                 negative_prompt, loras ["name:scale" | {name, scale}], options {NAME: value} (the
-//!                                 engine's own: /api/info lists them)
-//!   POST /v1/images/edits         OpenAI's form (multipart: image / image[] files - the picture to change, then
+//!                                 engine's own: /internal_api/info lists them)
+//!   POST /internal_api/v1/images/edits         OpenAI's form (multipart: image / image[] files - the picture to change, then
 //!                                 references -, prompt, the fields above) or JSON with `images`: [base64 or data
 //!                                 URLs]; the instructions name the pictures ("the hat from picture 2"); the size
 //!                                 follows the last picture's aspect unless one is given; strength (0.05 to 1,
 //!                                 default 1): below 1 the picture starts from the first one, noised that far;
 //!                                 reference (default true; false: a plain img2img, the pictures do not condition)
 //!                                 generations take image (an init picture: a plain img2img, strength below 1)
-//!   POST /v1/ocr                  an OCR model's reading: images [base64 or data URLs: pictures or PDFs, split into
+//!   POST /internal_api/ocr                  an OCR model's reading: images [base64 or data URLs: pictures or PDFs, split into
 //!                                 their pages here] (pages, in order), each_page (several pages each read on its
 //!                                 own; default true - false: the model's one-pass multi-page reading), prompt,
 //!                                 tiles (a single page's tiles too; default true), figures (read the text inside
 //!                                 the pictures it marks; default true), max_tokens, temperature, ngram (0: no
 //!                                 repetition rule) -> text (the model's markup kept), tokens, seconds; the text
-//!                                 so far is in /api/progress while it is written
-//!   GET  /v1/images/files/<f>     a picture made here (saved in the output directory)
+//!                                 so far is in /internal_api/progress while it is written
+//!   GET  /internal_api/files/<f>     a picture made here (saved in the output directory)
 //!   GET  /v1/models, /health
-//!   GET  /api/info                the model, its defaults, samplers, schedules, the LoRAs it can take
-//!   GET  /api/progress            the request running: its picture, step, seconds; requests waiting
-//!   GET  /api/history             the pictures made since the server started, newest first
-//!   GET  /api/gpu                 the card: VRAM, power, temperatures
+//!   GET  /internal_api/info                the model, its defaults, samplers, schedules, the LoRAs it can take
+//!   GET  /internal_api/progress            the request running: its picture, step, seconds; requests waiting
+//!   GET  /internal_api/history             the pictures made since the server started, newest first
+//!   GET  /internal_api/gpu                 the card: VRAM, power, temperatures
 //!   GET  /, /ui/..., /static/...  the web front end (--wfe: wfe/image, or wfe/ocr for a model that reads, built into
 //!                                 dist/wfe - TSX on snabbdom, H3's scheme; the page's CSS inlined at __CSS__ as H3's
 //!                                 server does)
@@ -92,7 +92,7 @@ pub struct ImageServer {
     cancel: crate::cancel::Cancel,
     /// ends the process after an idle stretch (`--idle-exit`; none: never)
     pub idle: Option<&'static crate::idle::Idle>,
-    /// its registry entry's licence (`license`, `commercial`, `license_note`; null: none): /api/info says it
+    /// its registry entry's licence (`license`, `commercial`, `license_note`; null: none): /internal_api/info says it
     pub license: Value,
 }
 
@@ -376,7 +376,7 @@ impl ImageServer {
             );
         }
         eprintln!(
-            "nextrocm image: {} on http://{addr}/v1/images/generations{}",
+            "nextrocm image: {} on http://{addr}/internal_api/v1/images/generations{}",
             self.model,
             if self.wfe.is_some() {
                 format!(" and http://{addr}/ (the web front end)")
@@ -756,7 +756,7 @@ impl ImageServer {
         )
     }
 
-    /// POST /v1/images/vectorize: {image (base64 / data URL), max_length, beams, sample, top_p, temperature,
+    /// POST /internal_api/images/vectorize: {image (base64 / data URL), max_length, beams, sample, top_p, temperature,
     /// repetition_penalty, seed} - the picture written as SVG by a vectorizer (StarVector)
     fn vectorize(&self, b: &Value) -> Result<Value, (u16, String)> {
         let bad = |m: String| (400u16, m);
@@ -867,7 +867,7 @@ impl ImageServer {
         )
     }
 
-    /// POST /v1/images/remove-background: {image (base64 / data URL), model, mask, response_format}: the RGBA picture
+    /// POST /internal_api/images/remove-background: {image (base64 / data URL), model, mask, response_format}: the RGBA picture
     /// (straight alpha) and with mask the mask, kept and linked (url) or as base64 (b64_json, the default)
     fn remove_background(&self, b: &Value, base: &str) -> Result<Value, (u16, String)> {
         let bad = |m: String| (400u16, m);
@@ -1015,7 +1015,7 @@ impl ImageServer {
         }
     }
 
-    /// POST /v1/images/upscale: {image (base64 / data URL), variant, scale, noise, tile, response_format} (POST /v1/images/vectorize: see `vectorize`)
+    /// POST /internal_api/images/upscale: {image (base64 / data URL), variant, scale, noise, tile, response_format} (POST /internal_api/images/vectorize: see `vectorize`)
     fn upscale(&self, b: &Value, base: &str) -> Result<Value, (u16, String)> {
         let bad = |m: String| (400u16, m);
         let raw = b["image"]
@@ -1094,7 +1094,7 @@ impl ImageServer {
         )
     }
 
-    /// POST /v1/videos/upscale: {video (base64 / data URL) | path (a clip on this machine: the front door's `file`),
+    /// POST /internal_api/videos/upscale: {video (base64 / data URL) | path (a clip on this machine: the front door's `file`),
     /// variant, scale, noise, tile, crf} - every frame through the upscaler (ffmpeg decodes and encodes, the audio
     /// copied as it was), an MP4 back as a link (the server keeps it) or base64
     fn upscale_video(&self, b: &Value, base: &str) -> Result<Value, (u16, String)> {

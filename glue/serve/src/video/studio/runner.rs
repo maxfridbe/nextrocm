@@ -295,7 +295,7 @@ impl Studio {
     pub(super) fn launch(&self, st: &mut State, item: Value) -> Result<(), String> {
         let name = super::stamp();
         let (spec, resolved) = self.spec(st, &item, &name);
-        let r = self.engine("POST", "/engine/jobs", Some(&spec))?;
+        let r = self.engine("POST", "/internal_api/engine/jobs", Some(&spec))?;
         let id = r["id"].as_u64().ok_or("the engine gave no job id")?;
         let mut rec = item.clone();
         for (k, v) in resolved.as_object().into_iter().flatten() {
@@ -339,7 +339,7 @@ impl Studio {
             return Value::Object(out);
         };
         if !job.finished {
-            match self.engine("GET", &format!("/engine/jobs/{}", job.engine_id), None) {
+            match self.engine("GET", &format!("/internal_api/engine/jobs/{}", job.engine_id), None) {
                 Ok(j) => job.last = j,
                 Err(e) => {
                     if job.last.is_null()
@@ -636,7 +636,7 @@ impl Studio {
         out.insert(
             "file".into(),
             if done {
-                json!(format!("/out/{name}.mp4"))
+                json!(format!("/internal_api/out/{name}.mp4"))
             } else {
                 Value::Null
             },
@@ -651,7 +651,7 @@ impl Studio {
         out.insert(
             "preview".into(),
             pv_at.map_or(Value::Null, |t| {
-                json!(format!("/out/{name}.preview.png?t={t}"))
+                json!(format!("/internal_api/out/{name}.preview.png?t={t}"))
             }),
         );
         out.insert(
@@ -677,7 +677,7 @@ impl Studio {
             .map(|j| j.engine_id)
             .ok_or("no job is running")?;
         st.current_item = None; // no retry
-        self.engine("POST", &format!("/engine/jobs/{id}/cancel"), None)
+        self.engine("POST", &format!("/internal_api/engine/jobs/{id}/cancel"), None)
             .map(|_| ())
     }
 
@@ -699,7 +699,7 @@ impl Studio {
                         self.stall_s / 60
                     );
                     let id = j.engine_id;
-                    let _ = self.engine("POST", &format!("/engine/jobs/{id}/cancel"), None);
+                    let _ = self.engine("POST", &format!("/internal_api/engine/jobs/{id}/cancel"), None);
                     j.stall.1 = now();
                 }
             }

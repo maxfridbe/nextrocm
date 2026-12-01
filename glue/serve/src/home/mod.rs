@@ -15,7 +15,7 @@
 //! - **The API** (`api.rs`): `POST /rpc/<kind>.<method>` (H3's rules: POST only, fixed routes, the JSON body carries
 //!   every variable, no path variables, no query strings; `{"ok": true, "result": ...}` or `{"ok": false, "error":
 //!   {"code", "message"}}`) and the OpenAI-compatible `/v1/...`, both behind `Authorization: Bearer <token>`;
-//!   `GET /openapi.yml` describes what the enabled kinds offer. `/api/...` is this page's own.
+//!   `GET /openapi.yml` describes what the enabled kinds offer. `/internal_api/...` is this page's own.
 //!
 //! A host process (libc only): the cards from sysfs and the DRM clients' fdinfo (gpustat's sampler, one per card), the
 //! services over HTTP, the actions by running this same program (`nextrocm image start ...`) or the video studio's
@@ -49,7 +49,7 @@ pub fn api_files() -> Vec<(&'static str, String)> {
     )
     .expect("the methods describe consistent types");
     let mut out = vec![("wfe/home/src/gen/nextrocm.ts", ts)];
-    // the video studio's own methods (POST /rpc/<method> on its port): the TypeScript it serves at /api/types.ts, and wfe/video's
+    // the video studio's own methods (POST /internal_api/studio/<method> on its port): the TypeScript it serves at /internal_api/types.ts, and wfe/video's
     let studio = crate::video::studio::methods::typescript();
     out.push(("glue/serve/src/video/studio/types.ts", studio.clone()));
     out.push(("wfe/video/src/gen/studio.ts", studio));
@@ -61,8 +61,14 @@ pub fn api_files() -> Vec<(&'static str, String)> {
         }
         let info = serde_json::json!({"title": title, "version": "generated",
             "description": "A server's own routes (127.0.0.1; the front door serves its page under /open/<id>/). Generated from its #[route] handlers by `nextrocm gen-api`: do not edit."});
-        let doc =
-            rpcgen::routes_openapi(info, "/", &infos).unwrap_or_else(|e| panic!("{name}: {e}"));
+        let doc = if name == "v1" {
+            let mut paths = rpcgen::route_paths(&infos).expect("valid public routes");
+            api::openai::mark_legacy_files(&mut paths);
+            yaml::to_yaml(&serde_json::json!({"openapi":"3.1.0", "info":info, "servers":[{"url":"/"}],
+                "paths":paths,"components":{"schemas":rpcgen::route_components(&infos).expect("valid public types")}}))
+        } else {
+            rpcgen::routes_openapi(info, "/", &infos).unwrap_or_else(|e| panic!("{name}: {e}"))
+        };
         out.push((
             Box::leak(format!("docs/api/{name}.openapi.yml").into_boxed_str()),
             doc,
@@ -83,8 +89,8 @@ pub fn route_tables() -> Vec<(
         ("audio", "nextrocm audio server (nextrocm audio serve)", crate::audio::route_infos(), vec!["wfe/audio/src/gen/routes.ts"]),
         ("model3d", "nextrocm 3D server (nextrocm model3d serve)", crate::model3d::route_infos(), vec!["wfe/model3d/src/gen/routes.ts"]),
         ("video", "nextrocm video studio (nextrocm video serve)", crate::video::studio::routes::infos(), vec!["wfe/video/src/gen/routes.ts"]),
-        // the daemon's (its Unix socket; the studio passes /engine/... on): a document, no page
-        ("video-engine", "nextrocm video daemon (nextrocm video start: /engine/... on its socket)", crate::video::daemon::route_infos(), vec![]),
+        // the daemon's (its Unix socket; the studio passes /internal_api/engine/... on): a document, no page
+        ("video-engine", "nextrocm video daemon (nextrocm video start: /internal_api/engine/... on its socket)", crate::video::daemon::route_infos(), vec![]),
         ("llm", "nextrocm chat server (nextrocm serve FILE)", crate::serve::route_infos(), vec![]),
         ("home", "nextrocm's front door: its page's API and documents (nextrocm serve)", routes::infos(), vec!["wfe/home/src/gen/routes.ts"]),
         ("v1", "nextrocm's front door: the OpenAI-compatible routes and the files (Authorization: Bearer <token>)", api::openai::infos(), vec![]),
@@ -660,7 +666,7 @@ impl Home {
             }
         };
         let p = req.path.as_str();
-        if p.starts_with("/rpc/") || p.starts_with("/v1/") {
+        if p.starts_with("/rpc/") || p.starts_with("/v1/") || p.starts_with("/internal_api/model3d/") {
             return self.api(s, req);
         }
         if let Some(rest) = p.strip_prefix("/open/") {
@@ -726,7 +732,7 @@ impl Home {
                 };
                 // Status polling observes a running server; it must not undo idle unload.
                 let passive =
-                    req.method == "GET" && matches!(sub, "api/info" | "api/progress" | "api/gpu");
+                    req.method == "GET" && matches!(sub, "internal_api/info" | "internal_api/progress" | "internal_api/gpu");
                 let target = if passive {
                     self.observe_loaded(id, registry::kind_of(&m))
                 } else {
@@ -878,7 +884,7 @@ impl Home {
                 let up = call_for(
                     &Target::Tcp(format!("127.0.0.1:{}", p.video)),
                     "POST",
-                    "/rpc/status",
+                    "/internal_api/studio/status",
                     Some(&json!({})),
                     3,
                 )

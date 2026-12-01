@@ -53,6 +53,7 @@ try {
  report.history_after=state.history.length;
  assert.match(text(App()),/Result/);assert.match(text(App()),/save/);
  assert.equal(hash(await readFile(inputPath)),report.input_sha256,'input changed during request');
+ assert.ok(report.calls.some(c=>c.method==='POST'&&c.path===new URL('internal_api/images/upscale',base).pathname),'canonical worker request');
  report.status='PASS';
 } catch(error){report.status='FAIL';report.error=error.stack??String(error);process.exitCode=1;}
 finally{await writeFile(resolve(out,'report.json'),JSON.stringify(report,null,2)+'\n',{flag:'wx'});}

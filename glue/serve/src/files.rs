@@ -42,3 +42,35 @@ pub fn plain(name: &str) -> Option<&str> {
         && name != "..")
         .then_some(name)
 }
+
+/// Maximum binary payload in one system.files.get answer (before base64).
+pub const CHUNK: u64 = 16 << 20;
+
+/// Read a bounded chunk; the first response carries the whole file's hash.
+pub(crate) fn chunk(path: &Path, kind: &str, name: &str, content_type: &str, offset: u64, length: u64) -> Result<Value, (u16, String)> {
+    use std::io::{Seek, SeekFrom};
+    if !(1..=CHUNK).contains(&length) {
+        return Err((400, "length: 1 through 16777216 bytes".into()));
+    }
+    let mut file = std::fs::File::open(path).map_err(|e| (404, e.to_string()))?;
+    let meta = file.metadata().map_err(|e| (404, e.to_string()))?;
+    if !meta.is_file() { return Err((404, "not a regular file".into())); }
+    let size = meta.len();
+    if offset > size { return Err((400, format!("offset {offset}: past the end ({size} bytes)"))); }
+    let digest = if offset == 0 {
+        let mut hash = Sha256::new();
+        let mut buffer = vec![0u8; 1 << 20];
+        loop {
+            let n = file.read(&mut buffer).map_err(|e| (500, e.to_string()))?;
+            if n == 0 { break; }
+            hash.update(&buffer[..n]);
+        }
+        Some(format!("{:x}", hash.finalize()))
+    } else { None };
+    file.seek(SeekFrom::Start(offset)).map_err(|e| (500, e.to_string()))?;
+    let mut bytes = Vec::new();
+    file.take(length).read_to_end(&mut bytes).map_err(|e| (500, e.to_string()))?;
+    let len = bytes.len() as u64;
+    Ok(json!({"kind":kind,"name":name,"size":size,"sha256":digest,"content_type":content_type,
+        "offset":offset,"length":len,"data_base64":crate::http::base64(&bytes),"done":len >= size-offset}))
+}

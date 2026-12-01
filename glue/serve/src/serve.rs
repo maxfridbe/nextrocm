@@ -12,7 +12,7 @@
 //!                              logprob_chain: true - each entry also "chain": its logprob chained through the
 //!                              attention to this turn's own earlier tokens (see chain_entry), and each
 //!                              alternative a "chained_logprob" (decoded one token a pass, no draft block)
-//! POST /api/chat               the same for a web page, simpler: {"messages": [{"role", "content", "thinking"?}],
+//! POST /internal_api/chat               the same for a web page, simpler: {"messages": [{"role", "content", "thinking"?}],
 //!                              "effort"?, "max_tokens"?, "temperature"?, "top_p"?, "stream"? (default true)};
 //!                              streamed as JSON lines - {"thinking": text} and {"content": text} as they come,
 //!                              then {"done": true, "finish", "prompt_tokens", "reused", "generated",
@@ -28,13 +28,13 @@
 //! $XDG_RUNTIME_DIR/nextrocm), which the host command line talks to (client.rs), as sycl-h3 talks to h3d:
 //!
 //! ```text
-//! GET  /server/status          the model, its GPUs (memory, layers, expert slots), the request running, the cache
-//! GET  /server/requests        the requests: the running one and the last ones that ended (--keep-requests,
+//! GET  /internal_api/server/status          the model, its GPUs (memory, layers, expert slots), the request running, the cache
+//! GET  /internal_api/server/requests        the requests: the running one and the last ones that ended (--keep-requests,
 //!                              100 by default)
-//! GET  /server/requests/<id>   one of them in full: its settings, messages, timings, previews of its prompt and
+//! GET  /internal_api/server/requests/<id>   one of them in full: its settings, messages, timings, previews of its prompt and
 //!                              answer
-//! GET  /server/cache           the prompt cache's checkpoints;  POST /server/cache/clear  drops them
-//! POST /server/shutdown        stop once no request runs (as SIGTERM)
+//! GET  /internal_api/server/cache           the prompt cache's checkpoints;  POST /internal_api/server/cache/clear  drops them
+//! POST /internal_api/server/shutdown        stop once no request runs (as SIGTERM)
 //! ```
 //!
 //! Up to `--parallel` requests (NS_PARALLEL, default 2) decode together: an engine thread owns that many sessions,
@@ -208,7 +208,7 @@ fn logprob_entry(tok: &Tokenizer, l: &[f32], y: u32, k: usize) -> Value {
     e
 }
 
-/// How a chat's answer is written: OpenAI's chunks (server-sent events), or /api/chat's JSON lines.
+/// How a chat's answer is written: OpenAI's chunks (server-sent events), or /internal_api/chat's JSON lines.
 #[derive(Clone, Copy, PartialEq)]
 enum Api {
     OpenAi,
@@ -880,7 +880,7 @@ impl Server {
         };
         let (method, path) = (req.method.as_str(), req.path.as_str());
         // the control routes answer on the socket only: the API port may be open to the network
-        if path.starts_with("/server/") && s.kind() != "socket" {
+        if path.starts_with("/internal_api/server/") && s.kind() != "socket" {
             return respond(
                 &mut s,
                 404,
@@ -946,7 +946,7 @@ impl Server {
         }
     }
 
-    /// A request's body as an `Ask` (OpenAI's fields, or /api/chat's).
+    /// A request's body as an `Ask` (OpenAI's fields, or /internal_api/chat's).
     fn ask(&self, req: &Value, api: Api) -> Result<Ask, String> {
         let checked_prompt = checked_chat_prompt(self.chat, req)?;
         let thinking_key = if api == Api::Lines {
@@ -1697,7 +1697,7 @@ impl Server {
             .map_or("", |m| m.content.as_str());
         self.running.lock().unwrap().insert(rid, json!({"id": rid, "via": via, "state": "waiting", "started": now(), "prompt_tokens": ids.len(),
                                                     "max_tokens": max, "generated": 0, "model": self.name,
-                                                    "api": if api == Api::Lines { "/api/chat" } else { "/v1/chat/completions" },
+                                                    "api": if api == Api::Lines { "/internal_api/chat" } else { "/v1/chat/completions" },
                                                     "settings": {"effort": effort, "temperature": round4(temp), "top_p": round4(top_p), "stream": stream,
                                                                  "max_tokens": max},
                                                     "messages": ask.messages.len(),

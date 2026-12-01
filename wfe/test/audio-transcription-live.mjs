@@ -39,6 +39,7 @@ try {
  assert.deepEqual(JSON.parse(decodeURIComponent(json.data.attrs.href.split(',').slice(1).join(','))),state.transcript);
  await writeFile(out+'/transcript.txt',content);await writeFile(out+'/transcript.json',JSON.stringify(state.transcript,null,2)+'\n');
  assert.equal(sha(await readFile(opts['--input'])),report.input_sha256);assert.equal(sha(await readFile(opts['--expected'])),report.expected_sha256);
+ assert.ok(report.calls.some(c=>c.method==='POST'&&c.path===new URL('internal_api/v1/audio/transcriptions',base).pathname),'canonical worker request');
  report.status='PASS';
 } catch(error) {report.status='FAIL';report.error=String(error);process.exitCode=1;}
 await writeFile(out+'/report.json',JSON.stringify(report,null,2)+'\n');console.log(report.status);

@@ -25,7 +25,7 @@ export interface Song {
   cloned?: boolean;
 }
 
-/** What /v1/audio/speech answers with response_format url */
+/** What internal_api/v1/audio/speech answers with response_format url */
 export type GenAnswer = Sound;
 
 /** The form: every option a request can carry. */

@@ -1,4 +1,4 @@
-//! The studio's RPC methods (`POST /rpc/<method>`, H3's names: `status`, `queue.pause` ...), each its #[rpc]
+//! The studio's RPC methods (`POST /internal_api/studio/<method>`, H3's names: `status`, `queue.pause` ...), each its #[rpc]
 //! handler (rpcgen): the table the studio dispatches by and the TypeScript it serves at /api/types.ts and wfe/video
 //! imports (src/gen/studio.ts), made by `nextrocm gen-api`. The work is still `Studio::rpc`'s; a handler checks its
 //! request against its type and holds the answer to its own (`Checked`). The envelope - `{"ok": true, "result"}` or
@@ -418,7 +418,7 @@ pub fn infos() -> Vec<rpcgen::MethodInfo> {
 /// envelope a call answers in
 pub fn typescript() -> String {
     let mut ts = rpcgen::typescript(
-        "nextrocm video studio (POST /rpc/<method>; the answer in {ok, result | error})",
+        "nextrocm video studio (POST /internal_api/studio/<method>; the answer in {ok, result | error})",
         &infos(),
     )
     .expect("the studio's methods describe consistent types");
@@ -433,7 +433,7 @@ export type Envelope<T> = { ok: true; result: T } | { ok: false; error: { code: 
 /** A call of the studio's at `base` (its own port, or under the front door's /open/<id>/): the result, or an Error of the envelope's words. */
 export function studio(base: string) {
   return client(async (method: string, body: unknown) => {
-    const r = await fetch(`${base}/rpc/${method}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body ?? {}) });
+    const r = await fetch(`${base}/internal_api/studio/${method}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body ?? {}) });
     const e = (await r.json()) as Envelope<unknown>;
     if (!e.ok) throw new Error(`${e.error.code}: ${e.error.message}`);
     return e.result;

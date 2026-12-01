@@ -49,18 +49,18 @@ globalThis.document = { getElementById: () => null };
 const app = entry.split("/")[2];
 const { App } = await import(join(root, `${app}/src/components/App.js`));
 const { state } = await import(join(root, `${app}/src/state.js`));
-state.info = await (await fetch(base + "/api/info")).json();
-state.gpu = await (await fetch(base + "/api/gpu")).json();
+state.info = await (await fetch(base + "/internal_api/info")).json();
+state.gpu = await (await fetch(base + "/internal_api/gpu")).json();
 state.busy = true;
 if (app === "audio") {
   state.progress = { busy: true, phase: "tokens", at: 300, of: 750, seconds: 15.2 };
-  const song = { url: "/v1/audio/files/x.wav", prompt: "Genre: folk", lyrics: "[verse]\nla la", seed: 7, steps: 30, cfg: 1.7, seconds: 30, took: 60, wh: 3.6, created: 0 };
+  const song = { url: "internal_api/files/x.wav", prompt: "Genre: folk", lyrics: "[verse]\nla la", seed: 7, steps: 30, cfg: 1.7, seconds: 30, took: 60, wh: 3.6, created: 0 };
   state.result = song;
   state.history = [song, { ...song, seed: 8 }];
 } else {
   state.progress = { busy: true, picture: 1, pictures: 2, at: 12, of: 40, seconds: 8.4 };
   state.form.loras = { [state.info.loras?.[0]?.id ?? "x"]: 1 };
-  const pic = { url: "/v1/images/files/x.png", prompt: "a fox", seed: 7, steps: 40, width: 1024, height: 1024, loras: [], seconds: 17, wh: 1.3, created: 0 };
+  const pic = { url: "internal_api/files/x.png", prompt: "a fox", seed: 7, steps: 40, width: 1024, height: 1024, loras: [], seconds: 17, wh: 1.3, created: 0 };
   state.results = [pic, { ...pic, seed: 8 }];
   state.history = [pic];
   state.zoom = pic;

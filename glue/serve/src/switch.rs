@@ -12,7 +12,7 @@
 //!
 //! A request may carry `X-Keep-Up-S: <seconds>` (Open WebUI's connection sends it; empty or not a number: 300): the
 //! model is kept that long after the request ends - the front door does not stop it to make room for pictures,
-//! sound or clips meanwhile (`GET /keep` says which models are kept and for how long). A request without the header
+//! sound or clips meanwhile (`GET /internal_api/keep` says which models are kept and for how long). A request without the header
 //! keeps nothing: once it is answered, the model may be preempted.
 //!
 //! With `idle`, the loaded model is unloaded (the studio's llm.mode "none") once nothing has asked for it that long
@@ -219,7 +219,7 @@ impl Switch {
 
     /// Whether the model server is answering right now (any client)
     fn busy(&self) -> bool {
-        http::call_for(&self.upstream, "GET", "/status", None, 4)
+        http::call_for(&self.upstream, "GET", "/internal_api/status", None, 4)
             .ok()
             .and_then(|v| v["busy"].as_bool())
             .unwrap_or(false)
@@ -321,18 +321,27 @@ impl Switch {
             Ok(r) => r,
             Err(e) => return http::respond(&mut s, 400, &json!({"error": {"message": e}})),
         };
-        if let Some(img) = self
-            .images
-            .as_ref()
-            .filter(|_| req.path.starts_with("/v1/images/") || req.path.starts_with("/images/"))
-        {
+        if req.method == "GET" && req.path == "/health" {
+            if let Err(e) = http::forward(&mut s, &self.upstream, &req) {
+                http::respond(&mut s, 502, &json!({"error": {"message": e}}));
+            }
+            return;
+        }
+        let pictures = req.method == "POST"
+            && matches!(
+                req.path.as_str(),
+                "/v1/images/generations" | "/v1/images/edits"
+            );
+        if let Some(img) = self.images.as_ref().filter(|_| pictures) {
             eprintln!(
                 "images: {} {} ({} bytes)",
                 req.method,
                 req.path.split('?').next().unwrap_or(""),
                 req.body.len()
             );
-            if let Err(e) = http::forward(&mut s, img, &req) {
+            if let Err(e) =
+                http::forward_to(&mut s, img, &req, &format!("/internal_api{}", req.target))
+            {
                 eprintln!("  passing it on: {e}");
                 if e.contains("does not answer") {
                     http::respond(
@@ -344,7 +353,7 @@ impl Switch {
             }
             return;
         }
-        if req.method == "GET" && req.path.trim_end_matches('/').ends_with("/models") {
+        if req.method == "GET" && req.path == "/v1/models" {
             let models = (self.models)();
             let cur = self.loaded();
             let on = cur.as_deref().and_then(|c| self.served(c, &models));
@@ -354,14 +363,14 @@ impl Switch {
             if let Some(v) = self
                 .images
                 .as_ref()
-                .and_then(|t| http::call_for(t, "GET", "/v1/models", None, 2).ok())
+                .and_then(|t| http::call_for(t, "GET", "/internal_api/v1/models", None, 2).ok())
             {
                 data.extend(v["data"].as_array().into_iter().flatten().map(|m| json!({"id": m["id"], "object": "model", "owned_by": "nextrocm",
                                                                                       "name": m["id"], "loaded": true, "kind": "image"})));
             }
             return http::respond(&mut s, 200, &json!({"object": "list", "data": data}));
         }
-        if req.method == "GET" && req.path == "/keep" {
+        if req.method == "GET" && req.path == "/internal_api/keep" {
             let kept: serde_json::Map<String, Value> = self
                 .keep
                 .lock()
@@ -375,15 +384,12 @@ impl Switch {
                 .collect();
             return http::respond(&mut s, 200, &json!({"kept": kept}));
         }
-        if req.method != "POST" {
-            if let Err(e) = http::forward(&mut s, &self.upstream, &req) {
-                http::respond(
-                    &mut s,
-                    502,
-                    &json!({"error": {"message": format!("the model server is not answering: {e}")}}),
-                );
-            }
-            return;
+        if !(req.method == "POST" && req.path == "/v1/chat/completions") {
+            return http::respond(
+                &mut s,
+                404,
+                &json!({"error": {"message": format!("no route {} {}", req.method, req.path)}}),
+            );
         }
         if let Some(n) = self
             .maintenance
@@ -511,6 +517,104 @@ impl Switch {
 #[cfg(test)]
 mod tests {
     #[test]
+    fn images_are_forwarded_to_the_internal_route_and_health_stays_public() {
+        use std::io::{Read, Write};
+        for (method, path, expected) in [
+            (
+                "POST",
+                "/v1/images/generations?x=1",
+                "/internal_api/v1/images/generations?x=1",
+            ),
+            ("POST", "/v1/images/edits", "/internal_api/v1/images/edits"),
+            ("GET", "/health", "/health"),
+        ] {
+            let worker = TcpListener::bind("127.0.0.1:0").unwrap();
+            let worker_addr = worker.local_addr().unwrap();
+            let check = std::thread::spawn(move || {
+                let mut conn = Conn::Tcp(worker.accept().unwrap().0);
+                let req = http::read_request(&mut conn).unwrap();
+                assert_eq!(req.target, expected);
+                assert_eq!(req.method, method);
+                assert_eq!(req.body, b"{}");
+                http::respond(&mut conn, 200, &json!({"status":"ok"}));
+            });
+            let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+            let addr = listener.local_addr().unwrap();
+            let task = std::thread::spawn(move || {
+                let mut sw = Switch::new(
+                    Box::new(Vec::new),
+                    HashMap::new(),
+                    Target::Tcp(worker_addr.to_string()),
+                    "http://127.0.0.1:1/internal_api/studio/llm.mode",
+                    Duration::ZERO,
+                    Duration::ZERO,
+                )
+                .unwrap();
+                sw.images = Some(Target::Tcp(worker_addr.to_string()));
+                sw.handle(Conn::Tcp(listener.accept().unwrap().0));
+            });
+            let mut client = std::net::TcpStream::connect(addr).unwrap();
+            client
+                .set_read_timeout(Some(Duration::from_secs(5)))
+                .unwrap();
+            write!(
+                client,
+                "{method} {path} HTTP/1.1\r\nHost: localhost\r\nContent-Length: 2\r\n\r\n{{}}"
+            )
+            .unwrap();
+            let mut reply = String::new();
+            client.read_to_string(&mut reply).unwrap();
+            assert!(reply.starts_with("HTTP/1.1 200"), "{reply}");
+            task.join().unwrap();
+            check.join().unwrap();
+        }
+    }
+
+    #[test]
+    fn unrelated_routes_are_not_forwarded_to_chat() {
+        use std::io::{Read, Write};
+        for (method, path) in [
+            ("GET", "/models"),
+            ("GET", "/server/status"),
+            ("GET", "/internal_api/server/status"),
+            ("POST", "/anything"),
+            ("POST", "/images/generations"),
+            ("GET", "/v1/images/files/test.png"),
+        ] {
+            let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+            let addr = listener.local_addr().unwrap();
+            let task = std::thread::spawn(move || {
+                let sw = Switch::new(
+                    Box::new(Vec::new),
+                    HashMap::new(),
+                    Target::Tcp("127.0.0.1:1".into()),
+                    "http://127.0.0.1:1/internal_api/studio/llm.mode",
+                    Duration::ZERO,
+                    Duration::ZERO,
+                )
+                .unwrap();
+                sw.handle(Conn::Tcp(listener.accept().unwrap().0));
+            });
+            let mut client = std::net::TcpStream::connect(addr).unwrap();
+            client
+                .set_read_timeout(Some(Duration::from_secs(5)))
+                .unwrap();
+            write!(
+                client,
+                "{method} {path} HTTP/1.1\r\nHost: localhost\r\nContent-Length: 0\r\n\r\n"
+            )
+            .unwrap();
+            let mut reply = String::new();
+            client.read_to_string(&mut reply).unwrap();
+            assert!(
+                reply.starts_with("HTTP/1.1 404"),
+                "{method} {path}: {reply}"
+            );
+            task.join().unwrap();
+        }
+    }
+
+    #[test]
     fn a_pinned_chat_model_is_not_unloaded_for_idleness() {
         let m = |id: &str, pinned| Model {
             id: id.into(),
@@ -585,7 +689,7 @@ mod tests {
                 Box::new(move || vec![listing.clone()]),
                 HashMap::new(),
                 Target::Tcp(addr.to_string()),
-                "http://127.0.0.1:1/rpc/llm.mode",
+                "http://127.0.0.1:1/internal_api/studio/llm.mode",
                 Duration::ZERO,
                 Duration::ZERO,
             )
@@ -593,7 +697,7 @@ mod tests {
             // A nonexistent Unix endpoint makes any attempted load fail immediately, without a service.
             sw.studio = (
                 Target::Unix(dir.join("absent.sock")),
-                "/rpc/llm.mode".into(),
+                "/internal_api/studio/llm.mode".into(),
             );
             sw.gpu_lock = Some(path.clone());
             let result = sw.ensure(&want);

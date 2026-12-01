@@ -1,5 +1,8 @@
 # Upstream architecture and functionality migration
 
+The later [December 2026 structural update](upstream-structure-20261201.md) covers
+the internal API namespace, persistent result downloads and optional model-file refresh.
+
 Source snapshots fetched on 2026-11-23: nextcuda `9bee2b4d97e0df5a536f6a9325aa98953c0956e9`, nextsycl `d6ed19267284c7a52b49ee9b60fbad99cdad6de7`. Implementation branch: `port/upstream-architecture`, based on `e426a78`. This migration concerns runtime packaging, card selection, services, and UI; it does not add model engines.
 
 ## Architecture

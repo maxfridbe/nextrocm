@@ -269,7 +269,7 @@ impl Studio {
                 continue;
             }
             out.push(json!({"n": n, "name": stem, "state": "done", "seconds": j["seconds"], "camera": j["camera"], "label": j["label"], "title": j["title"],
-                            "dialogue": dialogue_of(&s(j, "prompt")), "thumb": format!("/thumb/{stem}.webp")}));
+                            "dialogue": dialogue_of(&s(j, "prompt")), "thumb": format!("/internal_api/thumb/{stem}.webp")}));
         }
         let running = st
             .job
@@ -465,7 +465,7 @@ impl Studio {
         let raw: Vec<Value> = super::http::call(
             &super::http::Target::Unix(self.socket.clone()),
             "GET",
-            "/engine/status",
+            "/internal_api/engine/status",
             None,
         )
         .ok()
@@ -576,7 +576,7 @@ impl Studio {
         let slots: Vec<Value> = super::http::call(
             &super::http::Target::Unix(self.socket.clone()),
             "GET",
-            "/engine/status",
+            "/internal_api/engine/status",
             None,
         )
         .ok()

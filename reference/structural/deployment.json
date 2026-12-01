@@ -1,0 +1,140 @@
+{
+  "schema": 1,
+  "status": "BOTH_DEPLOYMENTS_VERIFIED",
+  "date": "2026-12-01",
+  "cli_sha256": "9ba1334232ee664d4b35eed31f97fdef5daeb76244466e217be39ef033bbf936",
+  "scope": "CLI-only structural API update; no model inference, browser interaction or performance measurements. Worker load/info/page/unload, served HTTP byte parity, retained-media downloads and sampled memory were tested.",
+  "ui_manifest_sha256": "2b04c580b0674bbfb9b7b2c7bb1bc5daa298911a293c2c170233cc15dddd9ef5",
+  "hosts": {
+    "mycroft": {
+      "registry_count": 34,
+      "entire_registry_unchanged_sha256": "e72261813a36e8e8a1ed6e532c4784235a62116e30c5f16678e606f87153744e",
+      "only_cli_replaced": true,
+      "runtime_files_preserved": 24,
+      "dedicated_platos_files_preserved": 3,
+      "ready_voices_unchanged": 16,
+      "healthy": true,
+      "all_models_unloaded": true,
+      "busy": false,
+      "fresh_gpu_busy_percent": 0,
+      "power_mode": "auto",
+      "served_ui_files": 320,
+      "rendered_pages": [
+        "home",
+        "image",
+        "audio"
+      ],
+      "workers": [
+        {
+          "id": "real-esrgan",
+          "kind": "image",
+          "arch": "realesrgan",
+          "info_and_page_pass": true,
+          "old_alias_404": true,
+          "unloaded": true
+        },
+        {
+          "id": "whisper-ggml-tiny.en",
+          "kind": "audio",
+          "arch": "whisper-ggml",
+          "info_and_page_pass": true,
+          "old_alias_404": true,
+          "unloaded": true
+        }
+      ],
+      "retained_media": [
+        {
+          "kind": "image",
+          "bytes": 7635,
+          "chunks": 2,
+          "rpc_and_legacy_bytes_equal": true
+        },
+        {
+          "kind": "audio",
+          "bytes": 69418,
+          "chunks": 17,
+          "rpc_and_legacy_bytes_equal": true
+        }
+      ],
+      "sampled_memory": {
+        "samples": 40,
+        "peak_sum_visible_native_drm_bytes": 510324736,
+        "minimum_host_available_bytes": 13856686080,
+        "scope": "100ms sampling of visible matching native service and worker processes; not a continuous allocation bound."
+      },
+      "receipt_sha256": {
+        "install": "a034bb815dc0cbec0da1ee3fa903a7377f1e4c4d9fb3d442df024bf26d5d2839",
+        "namespace": "d058f21af276f6a77ee1753d9e3a588349dd7dc911a61d2d308f4b818c7463f0",
+        "monitor": "79ea8c551b946da88ac3094bc309e6d6646276eeb09ec04a30c4a8052ba7e9f9",
+        "memory_samples": "c0ba47a00055f34d2144766af54ba901f07b99d0dd1410ba81b182a07b5255c9",
+        "final_closure": "a7a61a42e254d2f0eb8c8f4fb06b18eacaa070c6dd3c8c8b96d20da8070fa332",
+        "independent_namespace_audit": "923e4a1ddf5e503302f7e1e09292fab1bebd0dd456667e0d096c8fa42eda6dfd"
+      }
+    },
+    "wopr": {
+      "registry_count": 5,
+      "entire_registry_unchanged_sha256": "0595ec99b7f2776eee2c5187887722658dbdbbaa94e4fbe1285dbc0f52ca6791",
+      "only_cli_replaced": true,
+      "runtime_files_preserved": 24,
+      "dedicated_platos_files_preserved": 3,
+      "ready_voices_unchanged": 16,
+      "healthy": true,
+      "all_models_unloaded": true,
+      "busy": false,
+      "fresh_gpu_busy_percent": 0,
+      "power_mode": "auto",
+      "served_ui_files": 320,
+      "rendered_pages": [
+        "home",
+        "image",
+        "audio"
+      ],
+      "workers": [
+        {
+          "id": "real-esrgan",
+          "kind": "image",
+          "arch": "realesrgan",
+          "info_and_page_pass": true,
+          "old_alias_404": true,
+          "unloaded": true
+        },
+        {
+          "id": "whisper-ggml-tiny.en",
+          "kind": "audio",
+          "arch": "whisper-ggml",
+          "info_and_page_pass": true,
+          "old_alias_404": true,
+          "unloaded": true
+        }
+      ],
+      "retained_media": [
+        {
+          "kind": "image",
+          "bytes": 15828,
+          "chunks": 4,
+          "rpc_and_legacy_bytes_equal": true
+        },
+        {
+          "kind": "audio",
+          "bytes": 322886,
+          "chunks": 79,
+          "rpc_and_legacy_bytes_equal": true
+        }
+      ],
+      "sampled_memory": {
+        "samples": 90,
+        "peak_sum_visible_native_drm_bytes": 512425984,
+        "minimum_host_available_bytes": 56183799808,
+        "scope": "100ms sampling of visible matching native service and worker processes; not a continuous allocation bound."
+      },
+      "receipt_sha256": {
+        "install": "bf32c3143310f411d3130f97ef5cec74228f268b508f85101772c5ee0212a6f7",
+        "namespace": "7d5ae0a6415e3e5192ed4739e6846710cdf08f076180fc979ad8d9971033cdaa",
+        "monitor": "3e8c45c424987eb7ab01bc3dea91e4c6ca6f48041bed4e0ea77e68a70cd387d1",
+        "memory_samples": "8e714fb2aeebecf929bbc962d6803b37b3f6005fba1ab8eeefd86b859859b3ab",
+        "final_closure": "5815114a506787045071ba8b487c1934c928f8b4669c46f0c7bafeb401c5bf1b",
+        "independent_namespace_audit": "506285399a43e92a825670f3a993a95a885a4eeb82e97e73d2679713c383d586"
+      }
+    }
+  }
+}

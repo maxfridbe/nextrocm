@@ -5,18 +5,18 @@ let decodeFails=false;
 globalThis.FileReader=class {readAsDataURL(file){this.result='data:'+file.type+';base64,cGljdHVyZQ==';queueMicrotask(()=>this.onload());}};
 globalThis.Image=class {naturalWidth=10;naturalHeight=6;set src(v){queueMicrotask(()=>decodeFails?this.onerror():this.onload());}};
 const calls=[];let fail=false;let empty=false;let release;let delay=false;
-let history=[{kind:'upscale',url:'http://example.invalid/images/result.png',prompt:'x4plus 4x',width:40,height:24,seconds:2,created:1},{kind:'vectorize',prompt:'12 tokens',seconds:1,created:2}];
+let history=[{kind:'upscale',url:'http://example.invalid/v1/images/files/result.png',prompt:'x4plus 4x',width:40,height:24,seconds:2,created:1},{kind:'vectorize',prompt:'12 tokens',seconds:1,created:2}];
 globalThis.fetch=async(url,init)=>{
  calls.push({url,init});
  if(delay&&init.method==='POST') await new Promise(r=>release=r);
  let value;
- if(url==='api/history')value={data:history};
+ if(url==='internal_api/history')value={data:history};
  else if(fail)value={error:{message:'model ran out of room'}};
- else if(url==='v1/images/upscale') {
-  const body=JSON.parse(init.body);value={created:2,data:[{variant:body.variant,scale:body.scale??4,width:40,height:24,...(body.response_format==='url'?{url:'http://example.invalid/images/result.png'}:{b64_json:'UE5H'})}],nextsycl:{seconds:2,tiles:1,tile:200}};
- } else if(url==='v1/images/remove-background')value={created:3,data:[{width:10,height:6,model:'isnet',b64_json:'Q1VU',mask_b64_json:'TUFTSw=='}],nextsycl:{seconds:1}};
- else if(url==='v1/images/vectorize')value={created:3,data:[{svg:'<svg xmlns="http://www.w3.org/2000/svg"><script>bad()</script></svg>',closed:false,tokens:12}],nextsycl:{seconds:1,prompt_seconds:.1,tokens:12,tok_s:12}};
- else if(url==='v1/images/generations')value={created:4,data:[{url:'/images/draw.png',revised_prompt:'draw',seed:7,width:512,height:512}],nextsycl:{seconds:3,steps:25,loras:[]}};
+ else if(url==='internal_api/images/upscale') {
+  const body=JSON.parse(init.body);value={created:2,data:[{variant:body.variant,scale:body.scale??4,width:40,height:24,...(body.response_format==='url'?{url:'http://example.invalid/v1/images/files/result.png'}:{b64_json:'UE5H'})}],nextsycl:{seconds:2,tiles:1,tile:200}};
+ } else if(url==='internal_api/images/remove-background')value={created:3,data:[{width:10,height:6,model:'isnet',b64_json:'Q1VU',mask_b64_json:'TUFTSw=='}],nextsycl:{seconds:1}};
+ else if(url==='internal_api/images/vectorize')value={created:3,data:[{svg:'<svg xmlns="http://www.w3.org/2000/svg"><script>bad()</script></svg>',closed:false,tokens:12}],nextsycl:{seconds:1,prompt_seconds:.1,tokens:12,tok_s:12}};
+ else if(url==='internal_api/v1/images/generations')value={created:4,data:[{url:'/images/draw.png',revised_prompt:'draw',seed:7,width:512,height:512}],nextsycl:{seconds:3,steps:25,loras:[]}};
  else throw Error('unexpected request '+url);
  if(empty && value?.data) value={...value,data:[]};
  return {status:fail?500:200,ok:!fail,text:async()=>JSON.stringify(value)};
@@ -37,14 +37,14 @@ const input=nodes(Transform()).find(n=>n.data?.attrs?.type==='file');input.data.
 assert.equal(state.pictures.length,1);assert.equal(state.pictures[0].w,10);
 state.form.prompt='stale drawing prompt';state.form.steps=99;state.transform.scale=4;state.transform.tile=200;state.transform.noise=3;
 await transformPicture();
-let body=JSON.parse(calls.find(c=>c.url==='v1/images/upscale').init.body);
+let body=JSON.parse(calls.find(c=>c.url==='internal_api/images/upscale').init.body);
 assert.deepEqual(body,{model:'real-esrgan',image:state.pictures[0].url,variant:'x4plus',response_format:'url',scale:4,tile:200});
-assert.equal(state.results[0].url,'images/result.png');assert.equal(state.results[0].width,40);assert.equal(state.results[0].kind,'upscale');assert.equal(state.busy,false);assert.equal(state.started,null);
+assert.equal(state.results[0].url,'internal_api/files/result.png');assert.equal(state.results[0].width,40);assert.equal(state.results[0].kind,'upscale');assert.equal(state.busy,false);assert.equal(state.started,null);
 assert.ok(state.history.some(p=>p.kind==='upscale'));assert.ok(state.history.some(p=>p.kind==='vectorize'),'metadata history retained');
 assert.ok(nodes(App()).some(n=>n.sel?.startsWith('a')&&n.data?.attrs?.download==='result.png'));
 const selects=nodes(Transform()).filter(n=>n.sel==='select');selects[0].data.on.change({target:{value:'waifu'}});assert.equal(state.transform.scale,null);assert.equal(state.transform.noise,null);
 assert.match(text(Transform()),/Denoise/);state.transform.scale=2;state.transform.noise=-1;state.info.saves=false;await transformPicture();
-body=JSON.parse(calls.filter(c=>c.url==='v1/images/upscale').at(-1).init.body);assert.equal(body.noise,-1);assert.equal(body.response_format,'b64_json');assert.equal(state.results[0].url,'data:image/png;base64,UE5H');
+body=JSON.parse(calls.filter(c=>c.url==='internal_api/images/upscale').at(-1).init.body);assert.equal(body.noise,-1);assert.equal(body.response_format,'b64_json');assert.equal(state.results[0].url,'data:image/png;base64,UE5H');
 let before=calls.length;state.transform.scale=3;await transformPicture();assert.match(state.error,/supported/);assert.equal(calls.length,before);
 state.transform.scale=2;state.transform.tile=1;await transformPicture();assert.match(state.error,/Tile/);assert.equal(calls.length,before);state.transform.tile=null;
 empty=true;await transformPicture();assert.match(state.error,/no output picture/);assert.equal(state.busy,false);empty=false;
@@ -52,12 +52,12 @@ fail=true;await transformPicture();assert.equal(state.error,'model ran out of ro
 delay=true;const pending=transformPicture();await new Promise(setImmediate);before=calls.length;await transformPicture();assert.equal(calls.length,before,'double submission blocked');release();await pending;delay=false;
 state.info={model:'isnet',removes_background:true,saves:false};state.transform.mask=true;state.transform.postProcess=true;
 assert.match(text(App()),/Remove background/);await transformPicture();
-body=JSON.parse(calls.filter(c=>c.url==='v1/images/remove-background').at(-1).init.body);
+body=JSON.parse(calls.filter(c=>c.url==='internal_api/images/remove-background').at(-1).init.body);
 assert.deepEqual(body,{model:'isnet',image:state.pictures[0].url,response_format:'b64_json',mask:true,post_process_mask:true});
 assert.equal(state.results.length,2);assert.equal(state.results[0].kind,'cutout');assert.equal(state.results[1].prompt,'Background mask');
 assert.ok(nodes(App()).some(n=>n.data?.attrs?.download==='mask.png'));
 state.info={model:'starvector',vectorize:true};state.transform.beams=null;state.transform.maxLength=null;await transformPicture();
-body=JSON.parse(calls.filter(c=>c.url==='v1/images/vectorize').at(-1).init.body);assert.deepEqual(body,{model:'starvector',image:state.pictures[0].url});
+body=JSON.parse(calls.filter(c=>c.url==='internal_api/images/vectorize').at(-1).init.body);assert.deepEqual(body,{model:'starvector',image:state.pictures[0].url});
 empty=true;await transformPicture();assert.match(state.error,/no SVG output/);empty=false;await transformPicture();
 assert.equal(state.results[0].closed,false);assert.match(text(App()),/stopped before/);assert.ok(state.results[0].url.startsWith('data:image/svg+xml'));
 assert.ok(!nodes(App()).some(n=>String(n.data?.props?.innerHTML??'').includes('<svg')),'SVG is never injected into DOM');

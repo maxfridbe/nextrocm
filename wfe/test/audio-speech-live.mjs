@@ -35,7 +35,7 @@ try {
  const duration=data.length/align/rate;assert.ok(Math.abs(duration-state.result.seconds)<=.001+1/rate);
  let power=0;for(let i=0;i<data.length;i+=2)power+=(data.readInt16LE(i)/32768)**2;const rms=Math.sqrt(power/(data.length/2));assert.ok(rms>0,'non-silent PCM');
  report.wav={format,channels,rate,bits,frames:data.length/align,duration,rms};
- const submitted=report.calls.find(c=>c.method==='POST'&&c.path.endsWith('/v1/audio/speech'))?.request;
+ const submitted=report.calls.find(c=>c.method==='POST'&&c.path.endsWith('/internal_api/v1/audio/speech'))?.request;
  assert.ok(submitted);assert.equal(submitted.voice,opts['--voice']);assert.equal(submitted.input,opts['--text']);assert.equal(submitted.model,report.model);assert.equal(submitted.seed,42);
  report.wav_sha256=createHash('sha256').update(wav).digest('hex');report.wav_bytes=wav.length;
  await writeFile(opts['--out']+'/speech.wav',wav);report.status='PASS';

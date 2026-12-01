@@ -2,26 +2,26 @@
 //! audio engine (`nextrocm_audio::AudioEngine`), and with `wfe` a web page that drives it with every option it has.
 //!
 //! ```text
-//!   POST /v1/audio/speech         a song: {input: the lyrics, instructions: the description, seed, max_new_tokens
+//!   POST /internal_api/v1/audio/speech         a song: {input: the lyrics, instructions: the description, seed, max_new_tokens
 //!                                 (frames, 25 a second) | seconds, response_format: wav (the file) | url (JSON with its
-//!                                 link)} and ours: steps, cfg, options {NAME: value} (the engine's own: /api/info);
+//!                                 link)} and ours: steps, cfg, options {NAME: value} (the engine's own: /internal_api/info);
 //!                                 speech: {input: the text, voice, language, instructions (its style; a designed
 //!                                 voice's description), ref_audio (base64 WAV / data URL: a voice to clone),
 //!                                 ref_text, continue_from (a speech file made here: its last sentences are the
 //!                                 reference, after the voice's - the voice carries on), seconds (the most), seed,
 //!                                 response_format, options}
-//!   POST /v1/audio/transcriptions a recording written down (a recogniser: whisper): {audio (base64 of WAV, MP3, FLAC, Ogg,
+//!   POST /internal_api/v1/audio/transcriptions a recording written down (a recogniser: whisper): {audio (base64 of WAV, MP3, FLAC, Ogg,
 //!                                 M4A, or a data URL), language (a code or a name; none: detected), words (bool, true:
 //!                                 each word timed), translate (into English), prompt (text leading the first window),
 //!                                 options} -> {text, language, duration, segments [{start, end, text}], words [{start,
 //!                                 end, text, probability}], nextsycl: {took, wh}} (JSON only, no multipart form)
-//!   GET  /v1/audio/files/<f>      a song made here (saved in the output directory; byte ranges for seeking)
-//!   POST /api/cancel              stops the request running (between frames or steps)
+//!   GET  /internal_api/files/<f>      a song made here (saved in the output directory; byte ranges for seeking)
+//!   POST /internal_api/cancel              stops the request running (between frames or steps)
 //!   GET  /v1/models, /health
-//!   GET  /api/info                the model, its defaults and limits, its options
-//!   GET  /api/progress            the request running: its phase (prompt, tokens, flow, decode), how far, seconds
-//!   GET  /api/history             the songs in the output directory, newest first (their settings from the WAVs)
-//!   GET  /api/gpu                 the card: VRAM, power, temperatures
+//!   GET  /internal_api/info                the model, its defaults and limits, its options
+//!   GET  /internal_api/progress            the request running: its phase (prompt, tokens, flow, decode), how far, seconds
+//!   GET  /internal_api/history             the songs in the output directory, newest first (their settings from the WAVs)
+//!   GET  /internal_api/gpu                 the card: VRAM, power, temperatures
 //!   GET  /, /ui/..., /static/...  the web front end (--wfe: wfe/audio, built into dist/wfe; H3's scheme)
 //! ```
 //!
@@ -67,7 +67,7 @@ pub struct AudioServer {
     history: Mutex<VecDeque<Value>>,
     /// ends the process after an idle stretch (`--idle-exit`; none: never)
     pub idle: Option<&'static crate::idle::Idle>,
-    /// its registry entry's licence (`license`, `commercial`, `license_note`; null: none): /api/info says it
+    /// its registry entry's licence (`license`, `commercial`, `license_note`; null: none): /internal_api/info says it
     pub license: Value,
     /// this process's card memory once the model was loaded (MiB), and whether to end after the request in hand: a
     /// GPU error, or memory grown well past the loaded model's (caches that keep a piece of every request's shape) -
@@ -140,7 +140,7 @@ fn earlier(dir: &std::path::Path) -> VecDeque<Value> {
 }
 
 /// A Range header's first span ("bytes=a-b", "bytes=a-", "bytes=-n") within `len` bytes
-fn range(head: &[u8], len: usize) -> Option<(usize, usize)> {
+pub(crate) fn range(head: &[u8], len: usize) -> Option<(usize, usize)> {
     let h = String::from_utf8_lossy(head);
     let v = h.lines().find_map(|l| {
         let (k, v) = l.split_once(':')?;
@@ -229,7 +229,7 @@ impl AudioServer {
             );
         }
         eprintln!(
-            "nextrocm audio: {} on http://{addr}/v1/audio/speech{}",
+            "nextrocm audio: {} on http://{addr}/internal_api/v1/audio/speech{}",
             self.model,
             if self.wfe.is_some() {
                 format!(" and http://{addr}/ (the web front end)")
@@ -612,7 +612,7 @@ impl AudioServer {
         Ok(out)
     }
 
-    /// /v1/audio/speech in one of OpenAI's formats, streamed (`stream`): speech in any of them (mp3 when none is named,
+    /// /internal_api/v1/audio/speech in one of OpenAI's formats, streamed (`stream`): speech in any of them (mp3 when none is named,
     /// as OpenAI's default), a song in any but wav (its whole file, as before) and url. False: not a streamed request
     /// (the caller answers it as before); true: answered
     fn speech_streamed(&self, cx: &mut Cx, b: &Value) -> bool {
@@ -1466,7 +1466,7 @@ mod tests {
     }
 }
 
-/// /v1/audio/speech streamed, end to end: the server on a socket, a fake speech engine behind it
+/// /internal_api/v1/audio/speech streamed, end to end: the server on a socket, a fake speech engine behind it
 #[cfg(test)]
 mod streamed {
     use super::stream::tests::{dechunk, decoded_secs};
@@ -1594,7 +1594,7 @@ mod streamed {
     ) -> (Vec<u8>, Instant, Duration, Duration) {
         let mut c = std::net::TcpStream::connect(addr).unwrap();
         let t0 = Instant::now();
-        write!(c, "POST /v1/audio/speech HTTP/1.1\r\nHost: x\r\nAuthorization: Bearer sk-test\r\nContent-Type: application/json\r\nContent-Length: {}\r\n\r\n{body}", body.len()).unwrap();
+        write!(c, "POST /internal_api/v1/audio/speech HTTP/1.1\r\nHost: x\r\nAuthorization: Bearer sk-test\r\nContent-Type: application/json\r\nContent-Length: {}\r\n\r\n{body}", body.len()).unwrap();
         let (mut raw, mut buf, mut first) = (Vec::new(), vec![0u8; 65536], None);
         loop {
             let n = c.read(&mut buf).unwrap_or(0);

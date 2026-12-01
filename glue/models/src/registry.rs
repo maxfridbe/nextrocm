@@ -12,7 +12,7 @@
 //!   nextrocm models add <id> <file.gguf> [--title T] [--gpu 0[,1] | all] [--ctx N[,M...]] [--set NAME=VALUE]...
 //!                       [--no-tools] [--no-tasks] [--disabled]
 //!   nextrocm models search [TEXT] [--kind llm|image|video|audio|model3d|lora]     the catalog of supported models
-//!   nextrocm models pull <id>... [--dir DIR] [--from DIR]... [--verify] [--again]
+//!   nextrocm models pull <id>... [--dir DIR] [--from DIR]... [--verify] [--again] [--optional]
 //!                                           a catalog model's files downloaded (or linked), checked, registered
 //!   nextrocm models pull <id> <url | hf:org/repo/path/file.gguf> [--dir DIR] [add's options]   a file outside it
 //!   nextrocm models remove <id> [--files]      (--files: the model's GGUF shards are deleted too)
@@ -46,7 +46,7 @@ fn load(path: &Path) -> Result<Vec<Value>, String> {
     match std::fs::read_to_string(path) {
         Ok(t) => {
             let v: Value = serde_json::from_str(&t).map_err(|e| format!("{}: {e}", path.display()))?;
-            Ok(v.get("models").and_then(Value::as_array).cloned().unwrap_or_default())
+            v.get("models").and_then(Value::as_array).cloned().ok_or_else(|| format!("{}: registry must be an object with a models array", path.display()))
         }
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Vec::new()),
         Err(e) => Err(format!("{}: {e}", path.display())),
@@ -58,10 +58,24 @@ fn save(cfg: &Config, path: &Path, models: &[Value]) -> Result<(), String> {
         std::fs::create_dir_all(d).map_err(|e| format!("{}: {e}", d.display()))?;
     }
     let tmp = path.with_extension("json.tmp");
-    let text = serde_json::to_string_pretty(&json!({ "models": models })).map_err(|e| e.to_string())?;
+    let text = registry_text(path, models)?;
     std::fs::write(&tmp, text + "\n").map_err(|e| format!("{}: {e}", tmp.display()))?;
     std::fs::rename(&tmp, path).map_err(|e| format!("{}: {e}", path.display()))?;
     sync_modes(cfg, models)
+}
+
+/// Retain unknown registry metadata while replacing only the ordered models array.
+fn registry_text(path: &Path, models: &[Value]) -> Result<String, String> {
+    let mut document: Value = match std::fs::read_to_string(path) {
+        Ok(text) => serde_json::from_str(&text).map_err(|e| format!("{}: {e}", path.display()))?,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => json!({"models": []}),
+        Err(e) => return Err(format!("{}: {e}", path.display())),
+    };
+    if !document.is_object() || !document["models"].is_array() {
+        return Err(format!("{}: registry must be an object with a models array", path.display()));
+    }
+    document["models"] = json!(models);
+    serde_json::to_string_pretty(&document).map_err(|e| e.to_string())
 }
 
 /// Every entry, one registered before cards carried a licence with its card's (read from the cards, never written back)
@@ -153,7 +167,7 @@ pub fn cmd(cfg: &Config, raw: &[String], describe: Describe) -> Result<(), Strin
     let flag = |k: &str| raw.iter().any(|a| a == k);
     let pos: Vec<&String> = {
         // the positional arguments: those that are not an option or an option's value
-        let with_value = ["--title", "--gpu", "--ctx", "--set", "--dir", "--from", "--kind"];
+        let with_value = ["--title", "--gpu", "--ctx", "--set", "--dir", "--from", "--kind", "--keep", "--reset"];
         let mut v = Vec::new();
         let mut i = 1;
         while i < raw.len() {
@@ -203,7 +217,7 @@ pub fn cmd(cfg: &Config, raw: &[String], describe: Describe) -> Result<(), Strin
         }
         Some("pull") => {
             if pos.is_empty() {
-                return Err("nextrocm models pull <id>... [--dir DIR] [--from DIR]... [--verify] [--again]   (nextrocm models search)".into());
+                return Err("nextrocm models pull <id>... [--dir DIR] [--from DIR]... [--verify] [--again] [--optional]   (nextrocm models search)".into());
             }
             let ids: Vec<String> = pos.iter().map(|s| s.to_string()).collect();
             for e in crate::catalog::pull(cfg, &models, &ids, raw)? {
@@ -217,6 +231,15 @@ pub fn cmd(cfg: &Config, raw: &[String], describe: Describe) -> Result<(), Strin
                 models.push(e);
                 save(cfg, &path, &models)?;
                 println!("registered {id}");
+            }
+            Ok(())
+        }
+        // an installed model's entry brought up to its card, its files untouched (refresh.rs)
+        Some("refresh") => {
+            let ids: Vec<String> = pos.iter().map(|s| s.to_string()).collect();
+            if crate::refresh::cmd(cfg, &path, &mut models, &ids, raw)? {
+                save(cfg, &path, &models)?;
+                println!("wrote {}", path.display());
             }
             Ok(())
         }
@@ -355,4 +378,24 @@ fn sync_modes(cfg: &Config, models: &[Value]) -> Result<(), String> {
     std::fs::rename(&tmp, &file).map_err(|e| format!("{file}: {e}"))?;
     println!("{file}: the studio's nextrocm modes rewritten (it reads the file when it starts)");
     Ok(())
+}
+
+#[cfg(test)]
+mod preservation_tests {
+    use super::*;
+    #[test]
+    fn registry_metadata_and_other_entries_survive_model_changes() {
+        let p = std::env::temp_dir().join(format!("nextrocm-registry-preserve-{}.json", std::process::id()));
+        let original = json!({"version":7,"unknown":{"nested":[1,"x"]},"models":[{"id":"a","opaque":{"x":1}},{"id":"b","enabled":false}]});
+        std::fs::write(&p, original.to_string()).unwrap();
+        let mut models = load(&p).unwrap(); models[1]["title"] = json!("Updated");
+        let out: Value = serde_json::from_str(&registry_text(&p, &models).unwrap()).unwrap();
+        assert_eq!(out["unknown"], original["unknown"]); assert_eq!(out["version"],7);
+        assert_eq!(out["models"][0],original["models"][0]); assert_eq!(out["models"][1]["id"],"b");
+        assert_eq!(std::fs::read_to_string(&p).unwrap(),original.to_string());
+        for bad in ["[]", "{}", "{\"models\":null}", "broken"] {
+            std::fs::write(&p,bad).unwrap(); assert!(load(&p).is_err()); assert!(registry_text(&p,&models).is_err());
+        }
+        std::fs::remove_file(p).unwrap();
+    }
 }
