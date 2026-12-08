@@ -20,6 +20,8 @@ pub struct Defaults {
     pub seconds: f64,
     /// the longest it makes
     pub max_seconds: f64,
+    pub max_steps: u32,
+    pub max_cfg: f64,
     pub steps: i64,
     pub cfg: f64,
     /// samples a second of what it returns

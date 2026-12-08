@@ -236,7 +236,7 @@ pub(crate) fn picture(bytes: &[u8], what: &str) -> Result<nextrocm_image::Pictur
 /// image.generate's init picture (base64 or a data URL)
 fn init_picture(s: &str) -> Result<nextrocm_image::Picture, String> {
     picture(
-        &http::unbase64(s).map_err(|e| format!("image: {e}"))?,
+        &crate::media::bytes(s).map_err(|e| format!("image: {e}"))?,
         "image",
     )
 }
@@ -298,7 +298,7 @@ fn edit_body(req: &http::Request) -> Result<(Value, Vec<nextrocm_image::Picture>
             _ => Vec::new(),
         };
         for (i, s) in list.iter().enumerate() {
-            let bytes = http::unbase64(s).map_err(|e| format!("images[{i}]: {e}"))?;
+            let bytes = crate::media::bytes(s).map_err(|e| format!("images[{i}]: {e}"))?;
             pics.push(picture(&bytes, &format!("images[{i}]"))?);
         }
         v
@@ -327,6 +327,7 @@ impl ImageServer {
     ) -> Result<ImageServer, String> {
         let e = load(&loras, &mut |l| eprintln!("{l}"))?;
         if let Some(d) = &out_dir {
+            crate::media::allow_root(d);
             std::fs::create_dir_all(d).map_err(|e| format!("{}: {e}", d.display()))?;
         }
         if let Some(w) = &wfe {
@@ -669,7 +670,7 @@ impl ImageServer {
         }
         let mut pages = Vec::with_capacity(list.len());
         for (i, s) in list.iter().enumerate() {
-            let bytes = http::unbase64(s).map_err(|e| bad(format!("images[{i}]: {e}")))?;
+            let bytes = crate::media::bytes(s).map_err(|e| bad(format!("images[{i}]: {e}")))?;
             if nextrocm_image::Picture::is_pdf(&bytes) {
                 // a PDF: its pages, rendered here (150 dpi), as many as a request takes
                 let room = MAX_PAGES.saturating_sub(pages.len());
@@ -1114,7 +1115,7 @@ impl ImageServer {
             b["path"].as_str().filter(|v| !v.is_empty()),
         ) {
             (Some(v), _) => {
-                let bytes = http::unbase64(v).map_err(|e| bad(format!("video: {e}")))?;
+                let bytes = crate::media::bytes(v).map_err(|e| bad(format!("video: {e}")))?;
                 let f = owned_file(
                     &std::env::temp_dir(),
                     |u| format!("nc-upscale-{u}.in"),

@@ -41,7 +41,7 @@ const USER_SET: &[&str] = &["gpus"];
 
 /// Card fields the front door reads from the card when an entry lacks them: brought up to the card only where an
 /// entry has its own
-const LIVE: &[&str] = &["license", "commercial", "license_note", "controls", "annotations", "annotations_note", "max_seconds"];
+const LIVE: &[&str] = &["summary", "trained_resolution", "family", "released", "tags", "license", "commercial", "license_note", "controls", "annotations", "annotations_note", "max_seconds"];
 
 /// The cards directory as an entry's record names it
 pub fn cards_tag(cfg: &Config) -> String {
@@ -149,10 +149,11 @@ fn refresh_with(cat: &Catalog, card: &Value, cur: &Value, cards: &str, keep: &[S
     }
     // its made-locally parts: what its settings name for them now
     let mut local = BTreeMap::new();
-    for (role, _) in card["local"].as_object().into_iter().flatten() {
+    for (role, made) in card["local"].as_object().into_iter().flatten() {
         let token = format!("{{{role}}}");
         let setting = card["env"].as_object().and_then(|e| e.iter().find(|(_, v)| v.as_str() == Some(token.as_str()))).map(|(k, _)| k.clone());
-        if let Some(v) = setting.and_then(|k| cur["env"][&k].as_str().map(str::to_string)) {
+        let placed = made["path"].as_str().and_then(|rel| crate::catalog::local_at(rel, roots));
+        if let Some(v) = placed.or_else(|| setting.and_then(|k| cur["env"][&k].as_str().map(str::to_string))) {
             local.insert(role.clone(), v);
         }
     }
@@ -327,6 +328,23 @@ pub fn cmd(cfg: &Config, path: &Path, models: &mut [Value], ids: &[String], raw:
             println!("{id}: no model card ({card_id}): left as it is");
             continue;
         };
+        // its made-locally parts the card says how to make and that are not there yet: made now (beside their source)
+        if !dry {
+            let have: BTreeMap<String, PathBuf> = cur["files"].as_object().into_iter().flatten().filter_map(|(r, p)| Some((r.clone(), PathBuf::from(p.as_str()?)))).collect();
+            for (role, part) in card["local"].as_object().into_iter().flatten() {
+                let placed = part["path"].as_str().and_then(|rel| catalog::local_at(rel, &roots));
+                if placed.is_none() && part.get("make").is_some() {
+                    match roots.first() {
+                        Some(root) => match catalog::make_local(card, role, &have, &roots, root) {
+                            Ok(Some(p)) => println!("{id}: {role} made: {p}"),
+                            Ok(None) => println!("{id}: {role}: its source is not here - {}", catalog::local_about(part)),
+                            Err(e) => println!("{id}: {role} not made: {e}"),
+                        },
+                        None => println!("{id}: {role}: set NS_MODELS to make it"),
+                    }
+                }
+            }
+        }
         let (new, changes, notes) = refresh_entry_in(&cat, card, cur, &cards, &keep, &reset, &roots);
         let applied = changes.iter().filter(|c| !c.kept).count();
         if new == *cur {

@@ -160,9 +160,29 @@ pub struct CoexistenceView {
     pub peak_extra_gib: Option<f64>,
 }
 
+/// Training sizes from the model card; guidance, not an enforced request limit.
+#[derive(Serialize, Deserialize, Rpc)]
+pub struct TrainedResolution {
+    pub sizes: Option<Vec<String>>,
+    pub pixels: Option<Vec<u64>>,
+    pub min_pixels: Option<u64>,
+    pub note: String,
+}
+#[derive(Serialize, Deserialize, Rpc)]
+pub struct ArchiveRecord {
+    pub path: Option<String>,
+    #[serde(rename = "where")]
+    pub location: Option<String>,
+    pub date: Option<String>,
+    pub note: Option<String>,
+}
+
 /// A registered model: kind, enabled, its cards, its state, the memory vouched for
 #[derive(Serialize, Deserialize, Rpc)]
 pub struct ModelView {
+    pub stats_runs: Option<u64>,
+    pub summary: Option<String>,
+    pub trained_resolution: Option<TrainedResolution>,
     pub id: String,
     pub kind: String,
     pub title: Option<String>,
@@ -355,6 +375,9 @@ pub struct PullView {
 /// A model a card offers that is not here yet
 #[derive(Serialize, Deserialize, Rpc)]
 pub struct Available {
+    pub archived: Option<ArchiveRecord>,
+    pub summary: Option<String>,
+    pub trained_resolution: Option<TrainedResolution>,
     pub id: String,
     pub kind: String,
     pub title: Option<String>,

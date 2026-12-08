@@ -31,6 +31,8 @@ pub trait Store: Send + Sync {
     fn card_files(&self, _id: &str) -> Vec<(String, u64)> {
         Vec::new()
     }
+    /// Recorded elsewhere: automatic downloads must not restore archived models.
+    fn archived(&self, _files: &[String]) -> Option<Value> { None }
 }
 
 impl<T: Store + ?Sized> Store for Box<T> {
@@ -61,6 +63,7 @@ impl<T: Store + ?Sized> Store for Box<T> {
     fn card_files(&self, id: &str) -> Vec<(String, u64)> {
         (**self).card_files(id)
     }
+    fn archived(&self, files: &[String]) -> Option<Value> { (**self).archived(files) }
 }
 
 /// An entry's kind: "llm", "image", "video", "audio", "model3d" or "lora" (entries from before kinds are llm)

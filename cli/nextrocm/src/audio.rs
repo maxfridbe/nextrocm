@@ -227,6 +227,7 @@ fn gen(cfg: &Config, args: &[String]) -> Result<(), String> {
     let (m, files) = model(cfg, args)?;
     let ks = engines();
     let k = nextrocm_audio::kind_for(&ks, m["arch"].as_str().unwrap_or(""))?;
+    let card_defaults = nextrocm_serve::audio::CardDefaults::from_entry(&m)?;
     let gs = gpus(args)?;
     let mut log = |s: String| eprintln!("{s}");
     let e = (k.load)(&files, &gs, &options(&m, args)?, &mut log).map_err(|e| e.0)?;
@@ -289,7 +290,7 @@ fn gen(cfg: &Config, args: &[String]) -> Result<(), String> {
         nextrocm_engine_core::At::Request,
         k.name,
     )?;
-    let req = AudioRequest {
+    let mut req = AudioRequest {
         prompt: prompt.clone(),
         lyrics: lyrics.clone(),
         seconds: num(args, "--seconds")?,
@@ -310,6 +311,7 @@ fn gen(cfg: &Config, args: &[String]) -> Result<(), String> {
             None => None,
         },
     };
+    card_defaults.fill(e.defaults(), &mut req);
     if req.source.is_some() && !e.sources() {
         return Err(format!("--source: {} makes no song from a recording (acestep does: --opt-task cover | repaint | edit; yue2 with its sheetsage file: a cover)", e.arch()));
     }
@@ -475,6 +477,7 @@ fn transcribe(cfg: &Config, args: &[String]) -> Result<(), String> {
     let (m, files) = model(cfg, &margs)?;
     let ks = engines();
     let k = nextrocm_audio::kind_for(&ks, m["arch"].as_str().unwrap_or(""))?;
+
     let gs = gpus(args)?;
     let mut log = |s: String| eprintln!("{s}");
     let e = (k.load)(&files, &gs, &options(&m, args)?, &mut log).map_err(|e| e.0)?;
@@ -711,11 +714,10 @@ fn serve(cfg: &Config, args: &[String], detach: bool) -> Result<(), String> {
         }
     }
     a.extend(mount(&out, &out.to_string_lossy(), false));
+    a.extend(crate::container::media_args(cfg, &out));
     a.extend([
         "-e".into(),
         format!("NS_REGISTRY={}", reg.display()),
-        "-e".into(),
-        "ONEAPI_DEVICE_SELECTOR=level_zero:*".into(),
     ]);
     // the engines' own settings from the configuration (NS_MM3_INT8=1 ...)
     for (k, v) in cfg
@@ -729,8 +731,10 @@ fn serve(cfg: &Config, args: &[String], detach: bool) -> Result<(), String> {
     {
         a.extend(["-e".into(), format!("{k}={v}")]);
     }
+    dirs.insert(out.canonicalize().unwrap_or_else(|_| out.clone()));
+    a.extend(crate::container::environment_args(cfg, &mut dirs));
     a.extend([ce.image.clone(), "bash".into(), "-c".into(),
-              "source /opt/intel/oneapi/setvars.sh >/dev/null 2>&1; exec /app/nextrocm audio serve \"$@\"".into(), "nextrocm".into()]);
+              "exec /app/nextrocm audio serve \"$@\"".into(), "nextrocm".into()]);
     if opt(args, "--dir").is_none() {
         a.push(model_id);
     }
@@ -760,6 +764,7 @@ fn serve_here(
     nextrocm_engine_core::use_kind("audio");
     let ks = engines();
     let k = nextrocm_audio::kind_for(&ks, m["arch"].as_str().unwrap_or(""))?;
+    let card_defaults = nextrocm_serve::audio::CardDefaults::from_entry(&m)?;
     let gs = gpus(args)?;
     let g = gs[0].clone();
     let mut log = |s: String| eprintln!("{s}");
@@ -786,6 +791,7 @@ fn serve_here(
         wfe,
         cors,
     )?;
+    srv.card = card_defaults;
     srv.idle = crate::served::idle_exit(args)?;
     srv.license = nextrocm_serve::page::licence_of(m);
     srv.keep = nextrocm_serve::audio::keep_patterns(m);

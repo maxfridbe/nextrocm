@@ -36,6 +36,7 @@ impl Store for Shared {
         self.0.file.clone()
     }
     fn get(&self, name: &str) -> Option<String> {
+        if name == "NS_BLOB_OUT" { return Some(self.0.file.with_file_name("blobs").to_string_lossy().into_owned()); }
         self.0.settings.lock().unwrap().get(name).cloned()
     }
     fn in_env(&self, _: &str) -> bool {
@@ -1482,12 +1483,12 @@ fn passive_page_polls_do_not_load_or_reload_idle_models() {
         worker.join().unwrap();
         response
     };
-    for path in ["internal_api/info", "internal_api/progress", "internal_api/gpu"] {
+    for path in ["internal_api/info", "internal_api/progress", "internal_api/gpu", "internal_api/history", "internal_api/voices", "internal_api/files/saved.wav", "src/main.js"] {
         assert!(request("GET", &format!("/open/a/{path}?poll=1")).starts_with("HTTP/1.1 503"));
     }
     assert_eq!(w.count("audio start a"), 0);
     assert!(request("GET", "/open/a/").starts_with("HTTP/1.1 200"));
-    for path in ["internal_api/info", "internal_api/progress", "internal_api/gpu"] {
+    for path in ["internal_api/info", "internal_api/progress", "internal_api/gpu", "internal_api/history", "internal_api/voices", "internal_api/files/saved.wav", "src/main.js"] {
         assert!(request("GET", &format!("/open/a/{path}")).starts_with("HTTP/1.1 200"));
         assert!(request("GET", &format!("/open/b/{path}")).starts_with("HTTP/1.1 503"));
     }
@@ -1495,7 +1496,10 @@ fn passive_page_polls_do_not_load_or_reload_idle_models() {
     // Simulate the child exiting after its idle timer, leaving stale cached answers.
     std::fs::remove_file(w.dir.join(format!("model-{}", w.audio))).unwrap();
     for _ in 0..3 {
-        assert!(request("GET", "/open/a/internal_api/progress").starts_with("HTTP/1.1 503"));
+        for path in ["internal_api/progress", "internal_api/history", "internal_api/files/saved.wav", "src/main.js"] {
+            let response = request("GET", &format!("/open/a/{path}?poll=1"));
+            assert!(response.starts_with("HTTP/1.1 503") && response.contains("\"asleep\":true"), "{response}");
+        }
     }
     assert_eq!(w.count("audio start a"), 1);
     assert!(request("POST", "/open/a/internal_api/v1/audio/speech").starts_with("HTTP/1.1 200"));
@@ -1694,4 +1698,37 @@ fn saved_voice_chunks_and_stat_are_read_only() {
     let got=rpc("system.files.get",body.clone());assert_eq!(got["ok"],true,"{got}");assert_eq!(got["result"]["data_base64"],crate::http::base64(b"voice-sample"));
     let stat=rpc("system.files.stat",body.clone());assert_eq!(stat["ok"],true,"{stat}");assert_eq!(stat["result"]["sha256"],got["result"]["sha256"]);
     let refused=rpc("system.files.delete",body);assert_eq!(refused["ok"],false);assert_eq!(refused["error"]["status"],400);assert_eq!(std::fs::read(dir.join("sample.wav")).unwrap(),b"voice-sample");
+}
+
+#[test]
+fn raw_blob_rpc_roundtrip_is_authenticated_post_only_and_never_loads_a_model() {
+    let w = world("blob-rpc", vec![big("a")]);
+    let bytes = nextrocm_audio::Audio { rate: 24000, channels: 1, samples: vec![0.0, 0.25, -0.25] }.wav(&[]);
+    let upload = |token: &str| {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let mut client = std::net::TcpStream::connect(listener.local_addr().unwrap()).unwrap();
+        client.set_read_timeout(Some(Duration::from_secs(10))).unwrap();
+        let home = w.home.clone();
+        let task = std::thread::spawn(move || home.handle(crate::http::Conn::Tcp(listener.accept().unwrap().0)));
+        write!(client,"POST /rpc/blob.upload HTTP/1.1\r\nHost: localhost\r\nAuthorization: Bearer {token}\r\nContent-Type: audio/wav\r\nX-Blob-Name: sample.wav\r\nContent-Length: {}\r\nConnection: close\r\n\r\n", bytes.len()).unwrap();
+        client.write_all(&bytes).unwrap();
+        let mut raw = Vec::new(); client.read_to_end(&mut raw).unwrap(); task.join().unwrap();
+        let split = raw.windows(4).position(|b| b == b"\r\n\r\n").unwrap()+4;
+        serde_json::from_slice::<Value>(&raw[split..]).unwrap()
+    };
+    assert_eq!(upload("wrong")["error"]["status"],401);
+    let first = upload(&w.home.token); assert_eq!(first["ok"], true); assert_eq!(first["result"]["new"],true);
+    let id = first["result"]["id"].as_str().unwrap();
+    assert_eq!(id, super::blob::hash_id(&bytes));
+    assert_eq!(upload(&w.home.token)["result"]["new"],false);
+    let (head, full) = file_request(&w,"POST","/rpc/blob.download",&json!({"id":id}),"");
+    assert!(head.contains("X-Blob-Id:")); assert_eq!(full,bytes);
+    let (_, part) = file_request(&w,"POST","/rpc/blob.download",&json!({"id":id,"offset":2,"length":5}),""); assert_eq!(part,bytes[2..7]);
+    for (method,path) in [("GET","/rpc/blob.download"),("POST","/rpc/blob.download?offset=0")] {
+        let (_, body) = file_request(&w,method,path,&json!({"id":id}),""); assert_eq!(serde_json::from_slice::<Value>(&body).unwrap()["ok"],false);
+    }
+    let (_, stat) = file_request(&w,"POST","/rpc/blob.stat",&json!({"id":id}),""); assert_eq!(serde_json::from_slice::<Value>(&stat).unwrap()["result"]["exists"],true);
+    let (_, bad) = file_request(&w,"POST","/rpc/audio.speech",&json!({"model":"a","input":"hi","ref_audio":"nsfile:/etc/passwd"}),""); assert_eq!(serde_json::from_slice::<Value>(&bad).unwrap()["error"]["code"],"invalid_request");
+    let (_, deleted) = file_request(&w,"POST","/rpc/blob.delete",&json!({"id":id}),""); assert_eq!(serde_json::from_slice::<Value>(&deleted).unwrap()["ok"],true);
+    assert_eq!(w.count("audio start"),0);
 }

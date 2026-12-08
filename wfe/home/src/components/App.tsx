@@ -1,3 +1,4 @@
+import { StatsIcon, StatsPanel, trainedText } from "./Stats.js";
 /** The page: the host strip and the tabs - Status (the GPUs with what holds them and what is vouched for them, the
  *  models by kind with enable / start / stop, the front ends, the actions' output) and API. */
 import { jsx } from "../jsx.js";
@@ -320,7 +321,9 @@ function ModelRow(m: Model) {
     <div class={{ mrow: true, off: !m.enabled }}>
       <span class={{ dot: true, off: !loaded, busy: m.state === "busy" || m.state === "loading" }} />
       <div class="mname">
-        <div class="name">{m.title ?? m.id}{NonCommercial(m)}</div>
+        <div class="name">{m.title ?? m.id}{NonCommercial(m)}{StatsIcon(m)}</div>
+        {m.summary ? <div class="hint">{m.summary}</div> : null}
+        {m.trained_resolution ? <div class="hint" attrs={{ title: m.trained_resolution.note }}>{trainedText(m.trained_resolution)}</div> : null}
         <div class="sub">{m.id} · <span attrs={{ title: m.concurrency.status === "measured" ? `measured: up to ${m.max_copies_per_card} copies a card, ${m.recommended_copies} worth running; ${m.coexistence.mode === "exclusive" ? "exclusive: " + m.coexistence.exclusive_reason : "shares a card"}` : "unmeasured: one copy, shared with anything that fits (nextrocm models bench measures it)" }}>
           {m.concurrency.status === "measured" ? `${m.copies_now}/${m.recommended_copies} copies${m.coexistence.mode === "exclusive" ? " · exclusive" : ""}` : "unmeasured"}</span> · <span attrs={{ title: m.measured ? "as seen while it ran" : "an estimate from its files, until it has run" }}>{vouch}{m.measured ? "" : " (est.)"}</span></div>
       </div>
@@ -411,6 +414,8 @@ function AvailableRow(a: Available) {
       <span class={{ dot: true, off: !going, busy: going }} />
       <div class="mname">
         <div class="name">{a.title ?? a.id}{NonCommercial(a)}</div>
+        {a.summary ? <div class="hint">{a.summary}</div> : null}
+        {a.archived ? <div class="hint">archived: {a.archived.where ?? "elsewhere"}{a.archived.date ? ` · ${a.archived.date}` : ""} — copy back or download again</div> : null}
         <div class="sub">{a.id} · {size(a.bytes)} · to {a.drive}{a.fits ? "" : <span class="bad"> - not enough room ({size(a.free)} free)</span>}</div>
         {a.runs_here === false ? <div class="hint bad">won't run here: {a.why_not}</div> : null}
         {going && d
@@ -425,7 +430,7 @@ function AvailableRow(a: Available) {
           : null}
         {failed ? <div class="hint bad" attrs={{ title: failed.error ?? "" }}>the last download failed: {failed.error}</div> : null}
       </div>
-      <div class="mstate"><span class="tag">{going ? (d?.state ?? "downloading") : a.runs_here === false ? "won't run here" : "not downloaded"}</span></div>
+      <div class="mstate"><span class="tag">{going ? (d?.state ?? "downloading") : a.runs_here === false ? "won't run here" : a.archived ? "archived" : "not downloaded"}</span></div>
       <div class="acts">
         {going
           ? <button class="ghost" attrs={{ disabled: !!p, title: "stop it: what was fetched is kept, a download again resumes it" }}
@@ -433,7 +438,7 @@ function AvailableRow(a: Available) {
           : <button attrs={{ disabled: !!p || !a.fits || a.runs_here === false,
                              title: a.runs_here === false ? `these cards cannot run it (${a.why_not}); system.models.pull still fetches it`
                                : a.fits ? `download ${size(a.bytes)} into ${a.folder}, check it, and register it (enabled)` : "no models folder has the room (NS_MODEL_DIRS adds folders)" }}
-              on={{ click: () => void act("pull", a.id) }}>{p ? <span class="bspin" /> : <span class="i" props={{ innerHTML: "&#xf019;" }} />} {failed ? "retry" : "download"}</button>}
+              on={{ click: () => void act("pull", a.id) }}>{p ? <span class="bspin" /> : <span class="i" props={{ innerHTML: "&#xf019;" }} />} {failed ? "retry" : a.archived ? "download again" : "download"}</button>}
       </div>
     </div>
   );
@@ -560,6 +565,7 @@ export function App() {
         <button class={{ tab: true, on: ui.tab === "config" }} on={{ click: () => setTab("config") }}>Config</button>
       </div>
       {ui.error ? <pre class="err" on={{ click: () => { ui.error = null; render(); } }}>{ui.error}</pre> : null}
+      <StatsPanel />
       {ui.tab === "api" ? <Api /> : ui.tab === "config" ? <ConfigView /> : <Status />}
     </div>
   );

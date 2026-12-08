@@ -7,7 +7,7 @@ import { propsModule } from "../../vendor/snabbdom/modules/props.js";
 import { styleModule } from "../../vendor/snabbdom/modules/style.js";
 import type { VNode } from "../../vendor/snabbdom/vnode.js";
 import { App } from "./components/App.js";
-import type { Config, ConfigSaved, Spec, State } from "./types.js";
+import type { Config, ConfigSaved, Spec, State, StatsAnswer } from "./types.js";
 import { routes } from "./gen/routes.js";
 import type { Action, ActionDo } from "./gen/routes.js";
 
@@ -29,6 +29,7 @@ export function toggleRsvp(): void {
 }
 
 export const ui = {
+  stats: { models: [] as string[], kind: "", data: {} as Record<string, StatsAnswer | string> },
   state: null as State | null,
   stateAt: 0,
   unloading: {} as Record<string, { said: string | null; bad: boolean } | null>,

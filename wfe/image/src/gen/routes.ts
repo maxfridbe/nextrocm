@@ -473,7 +473,7 @@ export interface Reading {
 }
 
 /** How a picture comes back: a URL, or the bytes as base64 (OpenAI's names): url | b64_json */
-export type ResponseFormat = "url" | "b64_json";
+export type ResponseFormat = "url" | "b64_json" | "blob";
 
 /** The sizes an engine offers: aspect ratios ("W:H") and pixel budgets */
 export interface SizesInfo {

@@ -7,3 +7,5 @@ pub mod registry;
 pub mod refresh;
 
 pub use config::Config;
+
+pub mod archive;

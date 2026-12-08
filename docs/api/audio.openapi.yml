@@ -582,6 +582,10 @@ components:
         max_seconds:
           type: number
           description: the longest it makes
+        max_steps:
+          type: integer
+        max_cfg:
+          type: number
         steps:
           type: integer
         cfg:
@@ -592,6 +596,8 @@ components:
       required:
       - seconds
       - max_seconds
+      - max_steps
+      - max_cfg
       - steps
       - cfg
       - rate

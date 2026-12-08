@@ -146,6 +146,7 @@ impl Model3dServer {
         cors: Vec<String>,
     ) -> Result<Model3dServer, String> {
         if let Some(d) = &out_dir {
+            crate::media::allow_root(d);
             std::fs::create_dir_all(d).map_err(|e| format!("{}: {e}", d.display()))?;
         }
         if let Some(w) = &wfe {
@@ -360,7 +361,7 @@ impl Model3dServer {
                     ))
                 }
             };
-            let bytes = http::unbase64(&pic).map_err(|e| format!("{at}: {e}"))?;
+            let bytes = crate::media::bytes(&pic).map_err(|e| format!("{at}: {e}"))?;
             let image = nextrocm_model3d::read_picture(&bytes).map_err(|e| format!("{at}: {e}"))?;
             Ok((View { image, side }, bytes))
         };
@@ -431,7 +432,7 @@ impl Model3dServer {
                 || b["file"].as_str().is_some_and(|m| !m.is_empty()));
         let mesh_in = if rig || paint_given {
             let bytes = match (b["mesh"].as_str().filter(|m| !m.is_empty()), b["file"].as_str().filter(|m| !m.is_empty())) {
-                (Some(m), _) => http::unbase64(m).map_err(|e| bad(format!("mesh: {e}")))?,
+                (Some(m), _) => crate::media::bytes(m).map_err(|e| bad(format!("mesh: {e}")))?,
                 (None, Some(f)) => {
                     let f = f.rsplit('/').next().unwrap_or(f);
                     let path = self.out_dir.as_ref().filter(|_| safe(f) && f.ends_with(".glb")).map(|d| d.join(f)).filter(|p| p.is_file())

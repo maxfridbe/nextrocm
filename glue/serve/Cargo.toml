@@ -32,3 +32,6 @@ time = "0.3"
 
 # Card-declared inline markup in the generic speech normalization pass.
 fancy-regex = "0.14"
+
+xxhash-rust = { version = "0.8", features = ["xxh3"] }
+rusqlite = { version = "0.32", features = ["bundled"] }

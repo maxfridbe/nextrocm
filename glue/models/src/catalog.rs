@@ -74,6 +74,7 @@ impl Catalog {
                 }
                 // the concurrency profile (crates/core profile.rs): bad values are refused here, with the card's name
                 backplane_scheduler::profile::Profile::from_card(&v).map_err(|e| format!("{}: {e}", p.display()))?;
+                local_check(&v).and_then(|_| trained_check(&v)).and_then(|_| summary_check(&v)).and_then(|_| meta_check(&v)).map_err(|e| format!("{}: {e}", p.display()))?;
                 cards.push((p, v));
             }
         }
@@ -283,6 +284,7 @@ fn licence_of(m: &Value) -> String {
 pub fn search(cfg: &Config, installed: &[Value], text: Option<&str>, kind: Option<&str>) -> Result<(), String> {
     let cat = Catalog::load(cfg)?;
     let want = text.map(str::to_lowercase);
+    let records = crate::archive::load(&crate::archive::file(cfg))?;
     println!("{:<44} {:<6} {:>8}  {:<6} {:<10} {:<18} {:<60} TITLE", "ID", "KIND", "SIZE", "GPUS", "INSTALLED", "SILO", "LICENSE");
     for m in &cat.models {
         let id = s(m, "id");
@@ -295,7 +297,7 @@ pub fn search(cfg: &Config, installed: &[Value], text: Option<&str>, kind: Optio
                 continue;
             }
         }
-        let have = if installed.iter().any(|x| x["id"] == id.as_str()) { "yes" } else { "-" };
+        let have = if installed.iter().any(|x| x["id"] == id.as_str()) { "yes" } else if crate::archive::card_state(&cat, installed, &records, &id).is_some() { "archived" } else { "-" };
         println!("{:<44} {:<6} {:>7.1}G  {:<6} {:<10} {:<18} {:<60} {}", id, s(m, "kind"), gib(cat.bytes(m)), s(m, "gpus"), have, silo_of(cfg, m), licence_of(m), s(m, "title"));
     }
     Ok(())
@@ -563,7 +565,7 @@ pub(crate) fn entry(m: &Value, paths: &BTreeMap<String, PathBuf>, local: &BTreeM
         "files": files, "gpus": m.get("gpus").cloned().unwrap_or(json!("0")), "env": env, "enabled": true,
         "catalog": m["id"],
     });
-    for k in CARD_KEYS.iter().chain(["annotations", "annotations_note", "controls"].iter()).chain(LICENSE_KEYS) {
+    for k in CARD_KEYS.iter().chain(["summary", "trained_resolution", "family", "released", "tags", "annotations", "annotations_note", "controls"].iter()).chain(LICENSE_KEYS) {
         if let Some(v) = m.get(k) {
             e[k] = v.clone();
         }
@@ -571,14 +573,189 @@ pub(crate) fn entry(m: &Value, paths: &BTreeMap<String, PathBuf>, local: &BTreeM
     e
 }
 
-/// A made-locally part's path: `NS_<ROLE>` style settings in nextrocm.conf are the engine's own (the MTP layer:
-/// NS_QW_MTP), else what another registry entry uses for the same setting
-fn find_local(cfg: &Config, installed: &[Value], m: &Value, role: &str) -> Option<String> {
+/// A card's `summary` (the two sentences people choosing a model read: the front door's model rows carry it): text when
+/// given (cli/nextrocm/tests/architecture.rs holds every card of the repository to two sentences)
+fn summary_check(v: &Value) -> Result<(), String> {
+    match v.get("summary") {
+        None => Ok(()),
+        Some(Value::String(t)) if !t.trim().is_empty() => Ok(()),
+        Some(_) => Err("summary: two sentences of text".into()),
+    }
+}
+
+/// A card's `trained_resolution` (what an image, video or 3D model was trained at or is best at: system.models rows
+/// carry it, and the pages that pick a size show it and warn below it): `sizes` (WxH) and / or `pixels` (areas), an
+/// optional `min_pixels` (below it the model is worse: the page warns, nothing is refused) and a `note`
+pub fn trained_check(v: &Value) -> Result<(), String> {
+    let Some(t) = v.get("trained_resolution") else { return Ok(()) };
+    let bad = |m: &str| Err(format!("trained_resolution: {m}"));
+    if !matches!(s(v, "kind").as_str(), "image" | "video" | "model3d") {
+        return bad(&format!("an image, video or 3D model's (this one: kind {})", s(v, "kind")));
+    }
+    let Some(o) = t.as_object() else { return bad("a block: sizes, pixels, min_pixels, note") };
+    if let Some(k) = o.keys().find(|k| !["sizes", "pixels", "min_pixels", "note"].contains(&k.as_str())) {
+        return bad(&format!("unknown key {k} (sizes, pixels, min_pixels, note)"));
+    }
+    let size_ok = |x: &Value| x.as_str().and_then(|s| s.split_once('x')).is_some_and(|(a, b)| a.parse::<u32>().is_ok_and(|n| n > 0) && b.parse::<u32>().is_ok_and(|n| n > 0));
+    let sizes = match o.get("sizes") {
+        None => 0,
+        Some(Value::Array(a)) if a.iter().all(size_ok) => a.len(),
+        Some(_) => return bad("sizes: a list of WxH (\"2048x2048\")"),
+    };
+    let pixels = match o.get("pixels") {
+        None => 0,
+        Some(Value::Array(a)) if a.iter().all(|x| x.as_u64().is_some_and(|n| n > 0)) => a.len(),
+        Some(_) => return bad("pixels: a list of areas (width x height, above 0)"),
+    };
+    if sizes + pixels == 0 {
+        return bad("sizes or pixels: what it was trained at");
+    }
+    if o.get("min_pixels").is_some_and(|x| !x.as_u64().is_some_and(|n| n > 0)) {
+        return bad("min_pixels: an area (width x height) above 0");
+    }
+    if !o.get("note").and_then(Value::as_str).is_some_and(|n| !n.trim().is_empty()) {
+        return bad("note: a sentence saying where it comes from and what is worse below it");
+    }
+    Ok(())
+}
+
+/// A card's `family` (the model's family - DeepSeek, Qwen, H3 ...: the front door's page sorts by it), `released` (the
+/// day the original model was published, YYYY-MM-DD: its Hugging Face repository's createdAt - absent when none is
+/// known, never guessed) and `tags` (functionality the page filters by, beyond what it derives from the card's other
+/// fields: short lowercase words - `code`, `uncensored`)
+pub fn meta_check(v: &Value) -> Result<(), String> {
+    match v.get("family") {
+        None => {}
+        Some(Value::String(f)) if !f.trim().is_empty() && f.len() <= 40 => {}
+        Some(_) => return Err("family: the model's family, a short name (DeepSeek, Qwen, H3)".into()),
+    }
+    if let Some(r) = v.get("released") {
+        if !r.as_str().is_some_and(is_date) {
+            return Err(format!("released: the day the original model was published, YYYY-MM-DD (this one: {r})"));
+        }
+    }
+    if let Some(t) = v.get("tags") {
+        let word = |x: &Value| x.as_str().is_some_and(|w| !w.is_empty() && w.len() <= 24
+            && w.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-'));
+        if !t.as_array().is_some_and(|a| a.iter().all(word)) {
+            return Err("tags: a list of short lowercase words (code, uncensored)".into());
+        }
+    }
+    Ok(())
+}
+
+/// A calendar day as YYYY-MM-DD (a real one: month 1-12, its day within the month, leap years counted)
+pub fn is_date(d: &str) -> bool {
+    let b = d.as_bytes();
+    if b.len() != 10 || b[4] != b'-' || b[7] != b'-' || !d.chars().enumerate().all(|(i, c)| i == 4 || i == 7 || c.is_ascii_digit()) {
+        return false;
+    }
+    let (y, m, day): (u32, u32, u32) = (d[..4].parse().unwrap_or(0), d[5..7].parse().unwrap_or(0), d[8..].parse().unwrap_or(0));
+    let leap = (y % 4 == 0 && y % 100 != 0) || y % 400 == 0;
+    let days = match m {
+        1 | 3 | 5 | 7 | 8 | 10 | 12 => 31,
+        4 | 6 | 9 | 11 => 30,
+        2 if leap => 29,
+        2 => 28,
+        _ => return false,
+    };
+    y >= 1900 && (1..=days).contains(&day)
+}
+
+/// Local outputs stay below a model root and are made by this executable, with declared output pins.
+fn local_check(card: &Value) -> Result<(), String> {
+    let Some(parts) = card.get("local") else { return Ok(()) };
+    let parts = parts.as_object().ok_or("local: expected role map")?;
+    for (role, part) in parts {
+        if part.is_string() { continue; }
+        let rel = part["path"].as_str().ok_or_else(|| format!("local.{role}.path: required"))?;
+        if rel.is_empty() || Path::new(rel).components().any(|p| !matches!(p, std::path::Component::Normal(_))) {
+            return Err(format!("local.{role}.path: a relative path within a model directory"));
+        }
+        if let Some(make) = part.get("make") {
+            let from = make["from"].as_str().ok_or("local.make.from: required")?;
+            if card["files"].get(from).is_none() && card["optional_files"].get(from).is_none() { return Err("local.make.from: unknown file role".into()); }
+            let args = make["run"].as_array().ok_or("local.make.run: argument list required")?;
+            if args.len() < 2 || !args.iter().all(Value::is_string) || !args.iter().any(|a| a == "{from}") || !args.iter().any(|a| a == "{out}") { return Err("local.make.run: needs {from} and {out} arguments".into()); }
+            if !make["size"].as_u64().is_some_and(|n| n > 0) || !make["sha256"].as_str().is_some_and(|h| h.len() == 64 && h.bytes().all(|b| b.is_ascii_hexdigit())) { return Err("local.make: positive size and SHA-256 required".into()); }
+        }
+    }
+    Ok(())
+}
+
+/// A made-locally part's path. One the card places (`local: {role: {path, about}}`, the path under a models folder: a file
+/// a command of this program makes, as MiniMax's smaller DSpark drafter) is there or not found - another entry's setting
+/// may name another part for the same setting. Else `NS_<ROLE>` style settings in nextrocm.conf are the engine's own (the
+/// MTP layer: NS_QW_MTP), else what another registry entry uses for the same setting
+fn find_local(cfg: &Config, installed: &[Value], m: &Value, role: &str, roots: &[PathBuf]) -> Option<String> {
+    if let Some(rel) = m["local"][role]["path"].as_str() {
+        return local_at(rel, roots);
+    }
     let setting = m["env"].as_object()?.iter().find(|(_, v)| v.as_str() == Some(&format!("{{{role}}}")))?.0.clone();
     if let Some(v) = cfg.get(&setting).filter(|v| Path::new(v).exists()) {
         return Some(v);
     }
     installed.iter().filter_map(|x| x["env"][&setting].as_str()).find(|p| Path::new(p).exists()).map(str::to_string)
+}
+
+/// A made-locally part the card places at `rel`: the first models folder that holds it
+pub(crate) fn local_at(rel: &str, roots: &[PathBuf]) -> Option<String> {
+    roots.iter().map(|r| r.join(rel)).find(|p| !rel.is_empty() && p.is_file()).map(|p| p.to_string_lossy().into_owned())
+}
+
+/// How to make a made-locally part the card says how to make (`local: {role: {path, make: {from, run, size, sha256}}}`):
+/// the source file (`from`, a file role of the card, where `have` has it), the command of this program (`run`, its
+/// `{from}` and `{out}` filled in; `{out}` is a `.making` file renamed when it checks out) and where it goes - the card
+/// path under the models folder that holds the source (else `root`). None: the card says no way, or the source is missing
+pub(crate) fn make_plan(m: &Value, role: &str, have: &BTreeMap<String, PathBuf>, roots: &[PathBuf], root: &Path) -> Option<(Vec<String>, PathBuf)> {
+    let part = &m["local"][role];
+    let (rel, make) = (part["path"].as_str()?, part.get("make")?);
+    let from = have.get(make["from"].as_str()?)?;
+    let base = roots.iter().find(|r| from.starts_with(r) || real(from).starts_with(r)).map_or(root, |r| r.as_path());
+    let out = base.join(rel);
+    let tmp = out.with_extension("making");
+    let args = make["run"].as_array()?.iter().map(|a| {
+        a.as_str().unwrap_or("").replace("{from}", &from.to_string_lossy()).replace("{out}", &tmp.to_string_lossy())
+    }).collect();
+    Some((args, out))
+}
+
+/// A made-locally part made (`make_plan`) by this program and checked against the card's size and SHA-256. Ok(None):
+/// the card says no way to make it or its source is not here
+pub(crate) fn make_local(m: &Value, role: &str, have: &BTreeMap<String, PathBuf>, roots: &[PathBuf], root: &Path) -> Result<Option<String>, String> {
+    let Some((args, out)) = make_plan(m, role, have, roots, root) else { return Ok(None) };
+    let make = &m["local"][role]["make"];
+    let tmp = out.with_extension("making");
+    if let Some(d) = out.parent() {
+        std::fs::create_dir_all(d).map_err(|e| format!("{}: {e}", d.display()))?;
+    }
+    let exe = std::env::current_exe().map_err(|e| format!("this program's path: {e}"))?;
+    println!("  {role}: making {} (nextrocm {})", out.display(), args.join(" "));
+    let st = Command::new(&exe).args(&args).status().map_err(|e| format!("{}: {e}", exe.display()))?;
+    let checked = (|| {
+        if !st.success() {
+            return Err(format!("{role}: `nextrocm {}` failed ({st})", args.join(" ")));
+        }
+        let len = std::fs::metadata(&tmp).map_err(|e| format!("{}: {e}", tmp.display()))?.len();
+        if make["size"].as_u64().is_some_and(|n| n != len) {
+            return Err(format!("{role}: made {len} bytes, the card says {}", make["size"]));
+        }
+        let h = sha256_of(&tmp)?;
+        if make["sha256"].as_str().is_some_and(|x| x != h) {
+            return Err(format!("{role}: made sha256 {h}, the card says {}", s(make, "sha256")));
+        }
+        std::fs::rename(&tmp, &out).map_err(|e| format!("{}: {e}", out.display()))
+    })();
+    if let Err(e) = checked {
+        let _ = std::fs::remove_file(&tmp);
+        return Err(e);
+    }
+    Ok(Some(out.to_string_lossy().into_owned()))
+}
+
+/// What a made-locally part is (its `about`; a plain string is that)
+pub(crate) fn local_about(v: &Value) -> &str {
+    v.as_str().or_else(|| v["about"].as_str()).unwrap_or("")
 }
 
 /// Existing optional assets are discovered by file type and declared size, not a content hash.
@@ -633,13 +810,16 @@ pub fn pull(cfg: &Config, installed: &[Value], ids: &[String], raw: &[String]) -
             println!("  optional files not pulled: {:.1} GiB (--optional pulls them)", gib(skipped));
         }
         let mut local = BTreeMap::new();
+        let mut roots = vec![root.clone()];
+        roots.extend(crate::refresh::model_roots(cfg).into_iter().filter(|r| *r != root));
         for (role, about) in m["local"].as_object().into_iter().flatten() {
-            match find_local(cfg, installed, m, role) {
+            let found = match find_local(cfg, installed, m, role, &roots) { Some(p) => Some(p), None => make_local(m, role, &paths, &roots, &root)?, };
+            match found {
                 Some(p) => {
                     println!("  {role}: {p}");
                     local.insert(role.clone(), p);
                 }
-                None => println!("  {role}: not found - {}", about.as_str().unwrap_or("")),
+                None => println!("  {role}: not found - {}", local_about(about)),
             }
         }
         out.push(crate::refresh::stamped(entry(m, &paths, &local), &crate::refresh::cards_tag(cfg)));
@@ -816,5 +996,35 @@ mod tests {
         assert_eq!(e["env"], json!({"A": "/m/x.gguf", "C": "plain"}));
         let e = entry(&m, &paths, &BTreeMap::from([("mtp".to_string(), "/d/rt".to_string())]));
         assert_eq!(e["env"]["B"], "/d/rt");
+    }    /// trained_resolution: sizes or pixels, an optional min_pixels, a note; image, video and 3D cards only
+    #[test]
+    fn a_trained_resolution_reads_and_bad_ones_are_refused() {
+        let ok = json!({"kind": "image", "trained_resolution": {"sizes": ["2048x2048"], "min_pixels": 4194304, "note": "tuned for 2048 x 2048"}});
+        assert!(trained_check(&ok).is_ok());
+        assert!(trained_check(&json!({"kind": "video", "trained_resolution": {"pixels": [407040], "note": "480p"}})).is_ok());
+        assert!(trained_check(&json!({"kind": "image"})).is_ok(), "optional");
+        for bad in [json!({"kind": "llm", "trained_resolution": {"sizes": ["1x1"], "note": "n"}}),
+                    json!({"kind": "image", "trained_resolution": {"note": "n"}}),
+                    json!({"kind": "image", "trained_resolution": {"sizes": ["big"], "note": "n"}}),
+                    json!({"kind": "image", "trained_resolution": {"sizes": ["8x8"], "min_pixels": 0, "note": "n"}}),
+                    json!({"kind": "image", "trained_resolution": {"sizes": ["8x8"]}}),
+                    json!({"kind": "image", "trained_resolution": {"sizes": ["8x8"], "note": "n", "fps": 3}})] {
+            assert!(trained_check(&bad).is_err(), "{bad}");
+        }
     }
+
+    /// family, released (a real day, YYYY-MM-DD) and tags (short lowercase words): optional, bad ones refused
+    #[test]
+    fn a_cards_family_release_day_and_tags_are_checked() {
+        assert!(meta_check(&json!({"family": "DeepSeek", "released": "2026-07-31", "tags": ["code", "uncensored"]})).is_ok());
+        assert!(meta_check(&json!({"kind": "llm"})).is_ok(), "optional");
+        assert!(meta_check(&json!({"released": "2024-02-29"})).is_ok(), "a leap day");
+        for bad in [json!({"released": "2025-02-29"}), json!({"released": "2026-13-01"}), json!({"released": "2026-7-31"}),
+                    json!({"released": "2026-07-31T12:00:00Z"}), json!({"released": 20260731}), json!({"released": "2026-04-31"}),
+                    json!({"family": ""}), json!({"family": 3}), json!({"tags": "code"}), json!({"tags": ["Code"]}), json!({"tags": ["two words"]})] {
+            assert!(meta_check(&bad).is_err(), "{bad}");
+        }
+    }
+
+
 }

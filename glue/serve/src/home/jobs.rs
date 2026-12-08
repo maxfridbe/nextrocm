@@ -578,6 +578,7 @@ impl Home {
                 Err((st, _)) if cancel || *st == 499 => "cancelled",
                 Err(_) => "failed",
             };
+            if outcome == "ok" { let end = now(); self.stats.door_run(&model, &method, &body, r.as_ref().ok(), (end - (total - waited).max(0.0), end, queued_s + waited)); }
             self.record_work(
                 &method,
                 &body,

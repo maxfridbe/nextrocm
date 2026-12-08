@@ -443,6 +443,9 @@ impl Home {
         let mut row = json!({"id": id, "kind": card["kind"], "title": card["title"], "about": card["about"], "gpus": card["gpus"], "bytes": bytes,
                              "downloaded": false, "drive": drive, "folder": folder, "fits": fits, "free": free, "pull": pull,
                              "runs_here": runs_here, "why_not": why_not});
+        let names: Vec<String> = files.iter().map(|f| f.0.clone()).collect();
+        row["archived"] = self.o.cfg.archived(&names).unwrap_or(Value::Null);
+        for key in ["summary", "trained_resolution", "family", "released", "tags"] { if let Some(v) = card.get(key) { row[key] = v.clone(); } }
         row.as_object_mut()?.extend(registry::licence(&card));
         Some(row)
     }
@@ -626,6 +629,13 @@ impl Home {
         };
         let bytes = nd["bytes"].as_u64().unwrap_or(0);
         let fits = nd["fits"] == true;
+        // archived (its files on another machine's disk): never fetched again on its own, even with NS_AUTO_PULL
+        if !nd["archived"].is_null() {
+            let a = &nd["archived"];
+            let since = a["date"].as_str().map(|d| format!(", since {d}")).unwrap_or_default();
+            return Err((409, tag(id, bytes, fits, &format!("{id} is archived (no longer in service; its files are on {}{since}): copy them back and register it, or system.models.pull {{\"model\": \"{id}\"}} downloads it again ({})",
+                                                         a["where"].as_str().unwrap_or("another machine"), size(bytes)))));
+        }
         if !self.auto_pull() {
             let room = if fits {
                 String::new()

@@ -489,6 +489,7 @@ fn serve(cfg: &Config, args: &[String], detach: bool) -> Result<(), String> {
         }
     }
     a.extend(mount(&out, &out.to_string_lossy(), false));
+    a.extend(crate::container::media_args(cfg, &out));
     a.extend(["-e".into(), format!("NS_REGISTRY={}", reg.display())]);
     // the engines' own settings from the configuration
     for (k, v) in cfg
@@ -498,6 +499,8 @@ fn serve(cfg: &Config, args: &[String], detach: bool) -> Result<(), String> {
     {
         a.extend(["-e".into(), format!("{k}={v}")]);
     }
+    dirs.insert(out.canonicalize().unwrap_or_else(|_| out.clone()));
+    a.extend(crate::container::environment_args(cfg, &mut dirs));
     a.extend([
         ce.image.clone(),
         "bash".into(),

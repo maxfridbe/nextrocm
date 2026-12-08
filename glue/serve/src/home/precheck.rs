@@ -185,8 +185,8 @@ impl Home {
             .unwrap_or(Value::Null);
         whole(b, "n", 1, 8)?;
         if let Some(f) = b["response_format"].as_str() {
-            if !["url", "b64_json"].contains(&f) {
-                return Err(bad(format!("response_format {f}: url or b64_json")));
+            if !["url", "b64_json", "blob"].contains(&f) {
+                return Err(bad(format!("response_format {f}: url, b64_json or blob")));
             }
         }
         match b["size"].as_str() {
@@ -294,7 +294,7 @@ impl Home {
             ));
         }
         for (what, data) in pics {
-            let bytes = crate::http::unbase64(data).map_err(|e| bad(format!("{what}: {e}")))?;
+            let bytes = crate::media::bytes(data).map_err(|e| bad(format!("{what}: {e}")))?;
             crate::image::picture(&bytes, &what).map_err(bad)?;
         }
         Ok(())
@@ -418,7 +418,7 @@ impl Home {
             if !can("clone") {
                 return Err(bad(format!("ref_audio: {id} does not clone a voice")));
             }
-            let wav = crate::http::unbase64(a).map_err(|e| bad(format!("ref_audio: {e}")))?;
+            let wav = crate::media::bytes(a).map_err(|e| bad(format!("ref_audio: {e}")))?;
             nextrocm_audio::decode_wav(&wav).map_err(|e| bad(format!("ref_audio: {e} (a WAV)")))?;
         }
         Ok(())

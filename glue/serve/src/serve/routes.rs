@@ -289,6 +289,68 @@ pub struct ChatBody {
     pub rest: Map<String, Value>,
 }
 
+/// A chat's answer (OpenAI's chat.completion; with stream: true its chat.completion.chunk events instead)
+#[derive(Serialize, Deserialize, Rpc)]
+pub struct ChatCompletion {
+    /// chatcmpl-<unix seconds>
+    pub id: String,
+    /// chat.completion
+    pub object: String,
+    pub created: i64,
+    pub model: String,
+    pub choices: Vec<ChatChoice>,
+    pub usage: ChatUsage,
+    /// nextrocm's: the prompt and the answer's counts, times and energy (llama.cpp's names)
+    pub timings: ChatTimings,
+}
+
+/// One answer of a chat
+#[derive(Serialize, Deserialize, Rpc)]
+pub struct ChatChoice {
+    pub index: i64,
+    pub message: ChatMessage,
+    /// stop, length or tool_calls
+    pub finish_reason: String,
+    /// logprobs: true - each token's log-probability (OpenAI's {content: [...]}); else null
+    pub logprobs: Option<Value>,
+}
+
+/// The assistant's message
+#[derive(Serialize, Deserialize, Rpc)]
+pub struct ChatMessage {
+    /// assistant
+    pub role: String,
+    /// the text; null when the answer is only tool calls
+    pub content: Option<String>,
+    /// the model's thinking (empty when it did not think)
+    pub reasoning_content: String,
+    /// the tools it called: {id, type: function, function: {name, arguments}}
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tool_calls: Option<Vec<Value>>,
+}
+
+/// A chat's token counts
+#[derive(Serialize, Deserialize, Rpc)]
+pub struct ChatUsage {
+    pub prompt_tokens: i64,
+    pub completion_tokens: i64,
+    pub total_tokens: i64,
+    /// the cards' energy over the request, watt-hours (none: the driver does not say)
+    pub energy_wh: Option<f64>,
+}
+
+/// A chat's timings (llama.cpp's names)
+#[derive(Serialize, Deserialize, Rpc)]
+pub struct ChatTimings {
+    /// the prompt's tokens read (those the cache had not)
+    pub prompt_n: i64,
+    pub prompt_ms: f64,
+    /// the answer's tokens
+    pub predicted_n: i64,
+    pub predicted_per_second: f64,
+    pub energy_wh: Option<f64>,
+}
+
 fn checked<T: serde::de::DeserializeOwned + Serialize>(v: Value) -> Result<Checked<T>, Fail> {
     Ok(Checked::new(v))
 }
@@ -427,8 +489,8 @@ fn models(s: &Server, _cx: &mut Cx) -> Result<LlmModels, Fail> {
     tags = "openai",
     produces = "application/json, text/event-stream"
 )]
-fn chat(s: &Server, cx: &mut Cx, req: ChatBody) -> Result<Sent<Value>, Fail> {
-    s.chat_route(cx, req, Api::OpenAi)
+fn chat(s: &Server, cx: &mut Cx, req: ChatBody) -> Result<Sent<ChatCompletion>, Fail> {
+    s.chat_route(cx, req, Api::OpenAi).map(|_| Sent::new())
 }
 
 /// A chat for the page: the answer streamed as lines of JSON (effort, thinking as /internal_api/chat names them)

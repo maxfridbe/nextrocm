@@ -24,8 +24,18 @@ export interface Action {
 /** What a page button does */
 export type ActionDo = "enable" | "disable" | "gpus" | "load" | "unload" | "pin" | "unpin" | "config" | "restart" | "maintenance" | "measure" | "move" | "move_cancel" | "pull" | "pull_cancel" | "auto_pull";
 
+export interface ArchiveRecord {
+  path?: string | null;
+  where?: string | null;
+  date?: string | null;
+  note?: string | null;
+}
+
 /** A model a card offers that is not here yet */
 export interface Available {
+  archived?: ArchiveRecord | null;
+  summary?: string | null;
+  trained_resolution?: TrainedResolution | null;
   id: string;
   kind: string;
   title?: string | null;
@@ -200,6 +210,9 @@ export type ModelState = "disabled" | "unloaded" | "loading" | "loaded" | "busy"
 
 /** A registered model: kind, enabled, its cards, its state, the memory vouched for */
 export interface ModelView {
+  stats_runs?: number | null;
+  summary?: string | null;
+  trained_resolution?: TrainedResolution | null;
   id: string;
   kind: string;
   title?: string | null;
@@ -378,6 +391,14 @@ export interface State {
   pulls: PullView[];
   /** a request for a model not downloaded fetches it (NS_AUTO_PULL) */
   auto_pull: boolean;
+}
+
+/** Training sizes from the model card; guidance, not an enforced request limit. */
+export interface TrainedResolution {
+  sizes?: string[] | null;
+  pixels?: number[] | null;
+  min_pixels?: number | null;
+  note: string;
 }
 
 /** An enabled model's memory vouched for on a card (chat and video models: one of the group, `of` them) */

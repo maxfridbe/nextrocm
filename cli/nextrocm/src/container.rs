@@ -1,7 +1,7 @@
 //! The server as a container (`nextrocm`, runs this program's `serve`, needs the GPUs) - sycl-h3's scheme. Podman by
 //! default (rootless, `crun` for the GPU's render group), docker if that is what there is.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
 use nextrocm_models::Config;
@@ -70,7 +70,7 @@ impl Ce {
         if ok {
             Ok(())
         } else {
-            Err(format!("the image {} is not there (./build.sh image makes it; NS_IMAGE names another with the oneAPI runtime)", self.image))
+            Err(format!("the image {} is not there (./build.sh image makes it; NS_IMAGE names another with the ROCm runtime)", self.image))
         }
     }
 
@@ -110,11 +110,13 @@ impl Ce {
                 "crun".into(),
                 "--device".into(),
                 "/dev/dri".into(),
+                "--device".into(),
+                "/dev/kfd".into(),
                 "--group-add".into(),
                 "keep-groups".into(),
             ]
         } else {
-            let mut v = vec!["--device".to_string(), "/dev/dri".to_string()];
+            let mut v = vec!["--device".to_string(), "/dev/dri".to_string(), "--device".into(), "/dev/kfd".into()];
             for g in ["render", "video"] {
                 if let Some(id) = group_id(g) {
                     v.extend(["--group-add".to_string(), id]);
@@ -144,6 +146,23 @@ impl Ce {
     }
 }
 
+/// The files the front door names to a kind's server (nextrocm_serve::media, the `nsfile:` form): the blob store and the
+/// kinds' output directories, read-only beside the server's own (`own`, mounted by the caller), and NS_MEDIA_ROOTS
+/// saying where it may read
+pub fn media_args(cfg: &Config, own: &Path) -> Vec<String> {
+    let roots = nextrocm_serve::media::standard_roots(&|k| cfg.get(k));
+    let mut a = Vec::new();
+    let mut seen = std::collections::BTreeSet::new();
+    for d in roots.iter().filter(|d| d.as_path() != own) {
+        if std::fs::create_dir_all(d).is_ok() && seen.insert(d.clone()) {
+            a.extend(mount(d, &d.to_string_lossy(), true));
+        }
+    }
+    a.extend(["-e".into(), format!("NS_MEDIA_ROOTS={}", nextrocm_serve::media::roots_env(&roots))]);
+    a
+}
+
+
 pub fn mount(host: &Path, inside: &str, ro: bool) -> Vec<String> {
     vec![
         "-v".into(),
@@ -151,7 +170,22 @@ pub fn mount(host: &Path, inside: &str, ro: bool) -> Vec<String> {
     ]
 }
 
-/// Whether a command runs the kernels in this process (the GPU runtime: oneAPI's libraries)
+/// Configured runtime settings and any absolute assets they name, mounted at the same paths.
+pub fn environment_args(cfg: &Config, mounted: &mut std::collections::BTreeSet<PathBuf>) -> Vec<String> {
+    let mut values = std::collections::BTreeMap::new();
+    for prefix in ["NS_", "NSD_", "H3_", "STRATA_", "NEXTROCM_", "HIP_", "HSA_", "ROCR_", "ROCM_"] {
+        values.extend(cfg.with_prefix(prefix));
+    }
+    let mut args = Vec::new();
+    for (key, value) in values {
+        if matches!(key.as_str(), "NS_MEDIA_ROOTS" | "NS_REGISTRY") { continue; }
+        for dir in env_dirs(&value) { if mounted.insert(dir.clone()) { args.extend(mount(&dir, &dir.to_string_lossy(), true)); } }
+        args.extend(["-e".into(), format!("{key}={value}")]);
+    }
+    args
+}
+
+/// Whether a command runs the kernels in this process (the GPU runtime: ROCm's libraries)
 pub fn needs_runtime(args: &[String]) -> bool {
     let a: Vec<&str> = args.iter().map(String::as_str).collect();
     let cmd = if a.first() == Some(&"llm") {
@@ -177,7 +211,7 @@ pub fn needs_runtime(args: &[String]) -> bool {
             && matches!(a.get(1), Some(&("selftest" | "check"))))
 }
 
-/// Whether the kernel library loads here: every library it links found (oneAPI's are inside the image, not on a
+/// Whether the kernel library loads here: every library it links found (ROCm's may be inside the image, not on a
 /// plain host)
 fn runtime_here(cfg: &Config) -> bool {
     let lib =
@@ -191,8 +225,26 @@ fn runtime_here(cfg: &Config) -> bool {
 /// image (NS_IMAGE) with the GPUs - its directory, the settings file, the working directory and every path the
 /// arguments name mounted at the same paths (a file read-only, where a new one goes read-write), the settings in the
 /// environment passed on. None: run here.
+/// The settings a re-run in the image keeps
+fn passed_in(k: &str) -> bool {
+    ["NS_", "NSD_", "H3_", "STRATA_", "NEXTROCM_", "HIP_", "HSA_", "ROCR_", "ROCM_"].iter().any(|p| k.starts_with(p))
+}
+
+/// The folders of the existing absolute paths a setting names (`path`, `path:scale`, comma lists)
+fn env_dirs(val: &str) -> Vec<std::path::PathBuf> {
+    val.split(',')
+        .map(|part| match part.rsplit_once(':') {
+            Some((p, scale)) if scale.parse::<f64>().is_ok() => p,
+            _ => part,
+        })
+        .filter(|p| p.starts_with('/'))
+        .filter_map(|p| Path::new(p).canonicalize().ok())
+        .filter_map(|c| if c.is_dir() { Some(c) } else { c.parent().map(Path::to_path_buf) })
+        .collect()
+}
+
 pub fn rerun_in_image(cfg: &Config, args: &[String]) -> Option<Result<i32, String>> {
-    // the CUDA runtime is the host's: nothing to re-run in an image unless a container program was asked for
+    // Native workers use the host runtime; container execution is explicit.
     if crate::native::native(cfg)
         || std::env::var_os("NS_IN_IMAGE").is_some()
         || !needs_runtime(args)
@@ -256,6 +308,11 @@ pub fn rerun_in_image(cfg: &Config, args: &[String]) -> Option<Result<i32, Strin
                 }
             }
         }
+        for (key, value) in std::env::vars() {
+            if passed_in(&key) {
+                mounts.extend(env_dirs(&value).into_iter().map(|d| (d, true)));
+            }
+        }
         let mut c = ce.cmd();
         c.args(["run", "--rm", "-i", "--network", "host"]);
         if std::io::IsTerminal::is_terminal(&std::io::stdin()) {
@@ -277,26 +334,33 @@ pub fn rerun_in_image(cfg: &Config, args: &[String]) -> Option<Result<i32, Strin
         if let Ok(h) = std::env::var("HOME") {
             c.args(["-e", &format!("HOME={h}")]);
         }
-        if std::env::var_os("ONEAPI_DEVICE_SELECTOR").is_none() {
-            c.args(["-e", "ONEAPI_DEVICE_SELECTOR=level_zero:*"]);
-        }
         for (k, _) in std::env::vars() {
-            if ["NS_", "NSD_", "H3_", "STRATA_", "ONEAPI_", "SYCL_", "ZE_"]
-                .iter()
-                .any(|p| k.starts_with(p))
-            {
-                c.args(["-e", &k]);
-            }
+            if passed_in(&k) { c.args(["-e", &k]); }
         }
         c.arg(&ce.image)
             .args([
                 "bash",
                 "-c",
-                "source /opt/intel/oneapi/setvars.sh >/dev/null 2>&1; exec \"$0\" \"$@\"",
+                "exec \"$0\" \"$@\"",
             ])
             .arg(&exe)
             .args(args);
         let st = c.status().map_err(|e| format!("{}: {e}", ce.bin))?;
         Ok(st.code().unwrap_or(1))
     })())
+}
+
+#[cfg(test)]
+mod rocm_environment_tests {
+    use super::*;
+    #[test]
+    fn rocm_runtime_settings_and_scaled_assets_are_preserved() {
+        for k in ["HIP_VISIBLE_DEVICES", "ROCR_VISIBLE_DEVICES", "HSA_OVERRIDE_GFX_VERSION", "NEXTROCM_LIB", "NS_SILO_DIR"] { assert!(passed_in(k)); }
+        assert!(!passed_in("ONEAPI_DEVICE_SELECTOR"));
+        let root = std::env::temp_dir().join(format!("rocm-env-{}", std::process::id()));
+        std::fs::create_dir_all(&root).unwrap();
+        let file = root.join("adapter.bin"); std::fs::write(&file, b"adapter").unwrap();
+        assert_eq!(env_dirs(&format!("{}:0.75,{},missing", file.display(), root.display())), vec![root.canonicalize().unwrap(), root.canonicalize().unwrap()]);
+        std::fs::remove_dir_all(root).unwrap();
+    }
 }

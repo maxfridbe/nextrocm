@@ -149,6 +149,8 @@ export interface Defaults {
   seconds: number;
   /** the longest it makes */
   max_seconds: number;
+  max_steps: number;
+  max_cfg: number;
   steps: number;
   cfg: number;
   /** samples a second of what it returns */

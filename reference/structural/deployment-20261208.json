@@ -1,0 +1,147 @@
+{
+  "schema": 1,
+  "date": "2026-12-08",
+  "status": "BOTH_DEPLOYMENTS_VERIFIED",
+  "upstream_commit": "ab87a683d19075417c3b0908aac59af53eb5d552",
+  "cli_sha256": "1912ad3c775fe904e8b6b8667181410e78a9b2ebd41b4bbe26750514866d5bb3",
+  "ui_files": 321,
+  "ui_manifest_sha256": "bafad9b64e7c74801dd0a4d6662840cde86c9296a63044a4e9e088e91cb43dc2",
+  "cpu_tests": {
+    "serve_passed": 221,
+    "serve_existing_ignored": 1,
+    "models_passed": 21,
+    "cli_passed": 23,
+    "api_standard_passed": 5
+  },
+  "wfe_strict_builds": 4,
+  "wfe_interaction_suites_passed": 4,
+  "scope": "HTTP and real ESRGAN/Whisper/Vox inference checks; blob/base64 parity, named-voice PCM integrity, statistics, passive polling, served UI hashes and final installed-process closure. No browser interaction, general model accuracy, performance gain or continuous-memory claim.",
+  "hosts": {
+    "mycroft": {
+      "registry_count": 34,
+      "entire_registry_unchanged_sha256": "e72261813a36e8e8a1ed6e532c4784235a62116e30c5f16678e606f87153744e",
+      "ready_voices": 16,
+      "runtime_files_preserved": 24,
+      "dedicated_platos_files_preserved": 3,
+      "served_ui_files": 321,
+      "esrgan_blob_base64_equal": true,
+      "esrgan_dimensions": [
+        128,
+        128
+      ],
+      "whisper_blob_base64_transcript_equal": true,
+      "recorded_runs_per_tested_model": [
+        2,
+        2
+      ],
+      "passive_requests_after_unload_asleep": true,
+      "voice": {
+        "frames": 115200,
+        "rate": 48000,
+        "seconds": 2.4,
+        "rms": 0.08698677027465056,
+        "wav_sha256": "aa0fa7870071eae22e4fedf2e1aa4e8861d9b258fc45571fa50ee15a0a6c6d96",
+        "silo_sha256": "9071a5bc2b53a45714ac4ac394a7f7e7daae91c487f6ac7d31058c7defa60b41",
+        "defaults": {
+          "seconds": 60.0,
+          "max_seconds": 320.0,
+          "steps": 10,
+          "cfg": 2.0,
+          "rate": 48000,
+          "max_steps": 100,
+          "max_cfg": 20.0
+        }
+      },
+      "sampled_memory": {
+        "monitor-v3": {
+          "samples": 51,
+          "peak_sum_visible_native_drm_bytes": 511238144,
+          "min_host_available_bytes": 12649152512
+        },
+        "voice-monitor-v1": {
+          "samples": 287,
+          "peak_sum_visible_native_drm_bytes": 3463278592,
+          "min_host_available_bytes": 10196353024
+        }
+      },
+      "final_healthy_idle": true,
+      "fresh_hardware": [
+        {
+          "busy_percent": 0,
+          "mode": "auto"
+        }
+      ],
+      "receipt_sha256": {
+        "namespace-v3/report.json": "a7962abe3da3f9e7467ae5827f0097311e78ee792ca371a724a70468becf7974",
+        "monitor-v3/report.json": "3e2c69a299cfea9dcb47a48cab91a7b61a42a448fe1250352ac2bc47601df388",
+        "voice-v1/report.json": "a105a30a0c204e5d4e4208c6119304f9db7a626295f021598c66465a5c226deb",
+        "voice-monitor-v1/report.json": "4f4845923a0bb0ea401349764a85fb0d82805ed2e876df3da3ec916436c0efb7",
+        "closure-v1/report.json": "009cd7015207248c2d92c1af58ef6676f864e29b6425f6354da149242ea4946a",
+        "install-v1/receipt.json": "fb1391cdeca96e36d73e6c5971fea73154cf8155ff586a0d3b84d26e3f36b75d"
+      }
+    },
+    "wopr": {
+      "registry_count": 5,
+      "entire_registry_unchanged_sha256": "0595ec99b7f2776eee2c5187887722658dbdbbaa94e4fbe1285dbc0f52ca6791",
+      "ready_voices": 16,
+      "runtime_files_preserved": 24,
+      "dedicated_platos_files_preserved": 3,
+      "served_ui_files": 321,
+      "esrgan_blob_base64_equal": true,
+      "esrgan_dimensions": [
+        128,
+        128
+      ],
+      "whisper_blob_base64_transcript_equal": true,
+      "recorded_runs_per_tested_model": [
+        2,
+        2
+      ],
+      "passive_requests_after_unload_asleep": true,
+      "voice": {
+        "frames": 115200,
+        "rate": 48000,
+        "seconds": 2.4,
+        "rms": 0.08698677082786542,
+        "wav_sha256": "ee2d2ad782949b87e1239a475563deded966ed01543a36603c21833e72f950fe",
+        "silo_sha256": "4c06b21c06d481c600f5c4cd5f20dd9abc7db7a31212e5e9be516e34472cb97c",
+        "defaults": {
+          "seconds": 60.0,
+          "max_seconds": 320.0,
+          "steps": 10,
+          "cfg": 2.0,
+          "rate": 48000,
+          "max_steps": 100,
+          "max_cfg": 20.0
+        }
+      },
+      "sampled_memory": {
+        "monitor-v3": {
+          "samples": 127,
+          "peak_sum_visible_native_drm_bytes": 513495040,
+          "min_host_available_bytes": 64456261632
+        },
+        "voice-monitor-v1": {
+          "samples": 456,
+          "peak_sum_visible_native_drm_bytes": 3475791872,
+          "min_host_available_bytes": 63539814400
+        }
+      },
+      "final_healthy_idle": true,
+      "fresh_hardware": [
+        {
+          "busy_percent": 0,
+          "mode": "auto"
+        }
+      ],
+      "receipt_sha256": {
+        "namespace-v3/report.json": "3d1af0f12624671c8811e9574d1703725b6c97573ac34f980e87969480a74d3d",
+        "monitor-v3/report.json": "614795f289c333aab7b6f03de6bef0d38a86679514a67372e04acd20e8d6d76f",
+        "voice-v1/report.json": "0cbe63db90769418fc06523e5bae9127e63e8bac03059133681866c12814ee9b",
+        "voice-monitor-v1/report.json": "52e85863af97174835e4a16e210d084d34963150f525c33ead074ea7e9ae4294",
+        "closure-v1/report.json": "39a7f70b4157f4688dc8cf100ed9e099024e1ea771b2f79f4427d8653ac83e51",
+        "install-v1/receipt.json": "e9d7d7bff08368b4ddeaa6ad3746502fbc6d4568a2c0890b3f898999284279ec"
+      }
+    }
+  }
+}

@@ -1307,6 +1307,7 @@ components:
       enum:
       - url
       - b64_json
+      - blob
       description: 'How a picture comes back: a URL, or the bytes as base64 (OpenAI''s names): url | b64_json'
     SizesInfo:
       type: object

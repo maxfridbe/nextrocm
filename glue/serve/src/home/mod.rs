@@ -33,6 +33,8 @@ mod maint;
 pub(crate) mod methods;
 mod precheck;
 mod pulls;
+mod blob;
+pub(crate) mod stats;
 pub mod registry;
 mod routes;
 pub mod rsvp;
@@ -104,6 +106,26 @@ mod api_files_tests {
 
     fn root() -> std::path::PathBuf {
         Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
+    }
+
+    /// The routes whose answer is not typed yet (`Untyped` or a bare JSON value: `any` in the clients), each "server:
+    /// METHOD /path". A ratchet: a new route answers a type (a new untyped one fails here), and one typed since comes
+    /// off the list, so it only shrinks
+    const UNTYPED_ANSWERS: &[&str] = &["llm: POST /internal_api/chat", "home: GET /internal_api/openapi.json"];
+
+    #[test]
+    fn untyped_route_answers_only_fall() {
+        let mut have = Vec::new();
+        for (name, _, infos, _) in super::route_tables() {
+            for r in infos.iter().filter(|r| matches!(r.response, rpcgen::Shape::Untyped | rpcgen::Shape::Json)) {
+                have.push(format!("{name}: {} {}", r.method, r.path));
+            }
+        }
+        let new: Vec<&String> = have.iter().filter(|h| !UNTYPED_ANSWERS.contains(&h.as_str())).collect();
+        assert!(new.is_empty(), "routes answering Untyped: give their answers a type (page::Given / Checked<T>, nextcuda's routes.rs files show most):\n  {}",
+                new.iter().map(|s| s.as_str()).collect::<Vec<_>>().join("\n  "));
+        let gone: Vec<&&str> = UNTYPED_ANSWERS.iter().filter(|u| !have.iter().any(|h| h == *u)).collect();
+        assert!(gone.is_empty(), "typed now (take them off UNTYPED_ANSWERS): {gone:?}");
     }
 
     /// The committed client is what the methods make: a method changed without `nextrocm gen-api` fails here.
@@ -272,6 +294,7 @@ pub struct Home {
     holds: Mutex<BTreeMap<String, rsvp::Hold>>,
     /// what finished work took (history/ beside serve.json): the ETAs are made from it
     history: backplane_scheduler::history::History,
+    stats: Arc<stats::Stats>,
     /// this Home as an Arc, for work started from a call that has only `&self` (a clip watched to its end)
     me: std::sync::OnceLock<std::sync::Weak<Home>>,
     /// the model cards, read at most once a minute (their concurrency profiles)
@@ -402,6 +425,7 @@ impl Home {
 
     /// The state, without the threads (`new` starts those)
     fn build(o: Options) -> Result<Arc<Home>, String> {
+        for dir in crate::media::standard_roots(&|k| o.cfg.get(k)) { crate::media::allow_root(dir); }
         let o_dir = registry::registry(&o.cfg);
         let state_file = registry::registry(&o.cfg).with_file_name("serve.json");
         let mut st: Value = std::fs::read(&state_file)
@@ -453,7 +477,9 @@ impl Home {
         let state_file_ages = state_file.with_file_name("ages.json");
         let maint_file = crate::maintenance::file_beside(&registry::registry(&o.cfg));
         let maint_bypass = Mutex::new(st["maintenance_bypass"].as_str().unwrap_or("").to_string());
+        let stats = stats::Stats::open(state_file.with_file_name("statistics.db"));
         let h = Arc::new(Home {
+            stats,
             o,
             token,
             state_file,
@@ -490,6 +516,44 @@ impl Home {
     }
 
     /// Every card every 2 s (busy % and power are deltas); what each model was seen to take, kept
+    /// system.stats: a model's last runs (a registered model, or one that has runs kept)
+    pub(crate) fn stats_answer(&self, model: &str, limit: i64) -> Result<stats::StatsAnswer, (u16, String)> {
+        let all = self.models();
+        let kind = all.iter().find(|m| m["id"] == model).map(|m| registry::kind_of(m).to_string());
+        if kind.is_none() && self.stats.count(model) == 0 {
+            return Err((404, format!("no model {model} (system.models)")));
+        }
+        self.stats.answer(model, kind.as_deref().unwrap_or(""), limit.clamp(1, stats::KEEP as i64) as usize).map_err(|e| (500, format!("statistics: {e}")))
+    }
+
+    /// The box's activity now (a run's system snapshot, stats.rs): the jobs running and queued here, the models loaded
+    /// on the cards, each card's busy % and VRAM used, host MemAvailable, the load average
+    fn activity(&self, named: &Value) -> Value {
+        let jobs = self.jobs_open();
+        let running: Vec<Value> = jobs.iter().filter(|j| j["state"] == "running").map(|j| json!({"kind": j["kind"], "model": j["model"]})).collect();
+        let queued = jobs.iter().filter(|j| j["state"] == "queued").count();
+        let mut loaded: Vec<String> = Vec::new();
+        let gpus: Vec<Value> = named.as_array().into_iter().flatten().map(|c| {
+            let mut models: Vec<String> = c["procs"].as_array().into_iter().flatten().filter_map(|p| p["model_id"].as_str().map(str::to_string)).collect();
+            models.sort();
+            models.dedup();
+            loaded.extend(models.iter().cloned());
+            json!({"gpu": c["index"], "busy_pct": c["busy_pct"], "vram_used_mb": c["vram_used_mb"], "vram_total_mb": c["vram_total_mb"], "models": models})
+        }).collect();
+        loaded.sort();
+        loaded.dedup();
+        let mem = meminfo();
+        let load: Vec<f64> = std::fs::read_to_string("/proc/loadavg").unwrap_or_default().split_whitespace().take(3).filter_map(|x| x.parse().ok()).collect();
+        json!({"at": now(), "jobs": {"running": running, "queued": queued}, "loaded": loaded, "gpus": gpus,
+               "mem_avail_mb": mem["mem_avail_mb"], "load": load, "cpus": mem["cpus"]})
+    }
+
+    fn ingest_chat_stats(&self, models: &[Value]) {
+        if let Ok(requests) = super::http::call_status(&super::http::Target::Unix(self.chat_socket()), "GET", "/internal_api/server/requests", None, 3) {
+            self.stats.chat_runs(&requests.1, &|id| models.iter().any(|m| m["id"] == id).then(|| id.to_string()));
+        }
+    }
+
     fn sample_cards(&self) {
         let mut cards: Vec<Card> = find_cards().iter().map(|p| Card::open(p, None)).collect();
         let mut last_save = 0.0;
@@ -515,7 +579,11 @@ impl Home {
                 .collect();
             *self.cards.lock().unwrap() = Value::from(v);
             // the most each model took on each card, kept for the vouching estimates
-            let named = self.named_cards(&self.models());
+            let models = self.models();
+            let named = self.named_cards(&models);
+            self.stats.set_kinds(&models);
+            self.stats.sample(self.activity(&named));
+            self.ingest_chat_stats(&models);
             let mut changed = false;
             {
                 let mut seen = self.seen.lock().unwrap();
@@ -700,6 +768,7 @@ impl Home {
     /// none to open. The video studio is passed on the same way (it is up while a video model is enabled); the chat page is
     /// on the network: the browser is sent there.
     fn open(&self, s: &mut Conn, req: &http::Request, rest: &str) {
+        if crate::media::body_smuggles(&req.body) { return http::respond(s, 400, &err("nsfile: is an internal form; upload media through blob.upload")); }
         if self.maintenance_refused(s, req) {
             return;
         }
@@ -730,9 +799,10 @@ impl Home {
                         &format!("Location: {to}\r\nCache-Control: no-cache\r\n"),
                     );
                 };
-                // Status polling observes a running server; it must not undo idle unload.
-                let passive =
-                    req.method == "GET" && matches!(sub, "internal_api/info" | "internal_api/progress" | "internal_api/gpu");
+                // Only explicit work may load a worker. History, files, assets and all
+                // other background reads must not undo idle unload (nextsycl 113b1c73).
+                let passive = !(req.method == "POST" || sub.is_empty() || sub == "index.html"
+                    || http::is_upgrade(&req.head));
                 let target = if passive {
                     self.observe_loaded(id, registry::kind_of(&m))
                 } else {
@@ -740,6 +810,8 @@ impl Home {
                 };
                 let lease = match target {
                     Ok(l) => l,
+                    Err((c, e)) if passive && c == 503 => return http::respond(s, c,
+                        &json!({"error": e, "asleep": true, "retryable": true})),
                     Err((c, e)) => return http::respond(s, c, &err(e)),
                 };
                 let forwarded = if http::is_upgrade(&req.head) {

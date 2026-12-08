@@ -1300,8 +1300,10 @@ impl Home {
                    "page": match kind.as_str() { "image" | "audio" | "model3d" => json!(slots_of(&kind).iter()
                                                       .find(|x| x.model.as_deref() == Some(id.as_str())).map_or(self.port_of(&kind), |x| x.port)),
                                                   "video" => json!(self.o.ports.video), _ => json!(self.o.ports.chat_ui) }});
+            row["stats_runs"] = json!(self.stats.count(&id));
+            row["speed"] = self.stats.speed(&id, &kind);
             row.as_object_mut().unwrap().extend(licence);
-            for key in ["annotations", "annotations_note", "controls"] {
+            for key in ["summary", "trained_resolution", "family", "released", "tags", "annotations", "annotations_note", "controls"] {
                 if let Some(value)=m.get(key).or_else(||card.and_then(|c|c.get(key))) { row[key]=value.clone(); }
             }
             // its concurrency profile (the card's; "unmeasured" until a bench says otherwise) and the copies running now

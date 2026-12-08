@@ -155,9 +155,9 @@ function body(): AudioSpeechBody {
     }
   }
   if (f.seed !== null) b.seed = f.seed;
-  // a song's steps and guidance: speech has neither, and a distilled model runs unguided
-  if (!sp && f.steps !== null && f.steps !== d?.steps) b.steps = f.steps;
-  if (!sp && state.info?.guidance !== false && f.cfg !== null && f.cfg !== d?.cfg) b.cfg = f.cfg;
+  // Card/engine defaults apply when no explicit steps or guidance were chosen.
+  if ((d?.steps ?? 0) > 0 && f.steps !== null && f.steps !== d?.steps) b.steps = f.steps;
+  if (state.info?.guidance !== false && f.cfg !== null && f.cfg !== d?.cfg) b.cfg = f.cfg;
   const opts = Object.fromEntries(Object.entries(f.options).filter(([k, v]) =>
     v.trim() !== "" && (state.info?.options ?? []).some((o) => o.name === k)));
   if (Object.keys(opts).length) b.options = opts;

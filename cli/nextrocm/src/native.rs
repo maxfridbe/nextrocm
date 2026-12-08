@@ -1,5 +1,5 @@
 //! A kind's server as a plain process, not a container. nextsycl ran every server in a container because the SYCL
-//! runtime (oneAPI) and the GPU groups came with the image; on an NVIDIA box with the driver and CUDA on the host the
+//! runtime (oneAPI) and the GPU groups came with the image; on an AMD box with the driver and HIP/ROCm on the host the
 //! program runs as it is. Set `NS_CONTAINER_ENGINE` to a container program to get the container mode back.
 //!
 //! A server is `<this program> <kind> serve ID ... --here` started detached; its pid and port are files in the
@@ -96,6 +96,8 @@ pub fn launch(
     let _ = std::fs::write(file(cfg, name, "port"), port);
     let mut c = Command::new(exe);
     c.args(args).stdin(Stdio::null());
+    let media = nextrocm_serve::media::standard_roots(&|k| cfg.get(k));
+    c.env("NS_MEDIA_ROOTS", nextrocm_serve::media::roots_env(&media));
     if foreground {
         let mut ch = c.spawn().map_err(|e| format!("{}: {e}", exe.display()))?;
         let _ = std::fs::write(file(cfg, name, "pid"), ch.id().to_string());

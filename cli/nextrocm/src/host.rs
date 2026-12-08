@@ -51,6 +51,11 @@ impl nextrocm_serve::home::registry::Store for Store {
             .and_then(|c| c.model(id).map(|m| c.file_list(m)))
             .unwrap_or_default()
     }
+    fn archived(&self, files: &[String]) -> Option<serde_json::Value> {
+        let records = nextrocm_models::archive::load(&nextrocm_models::archive::file(&self.0)).ok()?;
+        nextrocm_models::archive::state(false, files, &records).cloned()
+    }
+
 }
 
 pub fn home(cfg: &Config, args: &[String]) -> Result<(), String> {
